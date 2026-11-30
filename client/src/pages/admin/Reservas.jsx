@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo } from 'react'
 import { Search, CheckCircle2, XCircle, Wallet, Trash2 } from 'lucide-react'
 import api from '../../lib/api'
-import { INPUT } from '../../lib/ui'
+import { INPUT, useEsMovil } from '../../lib/ui'
 import { METODOS, ESTADOS_PAGO, estadoPago, metodoTexto, aMonto, clp } from '../../lib/pagos'
 import WhatsAppLink from '../../components/WhatsAppLink'
 import { fechaLocal, parseFecha, DIAS_CORTO, MESES_CORTO } from '../../lib/fechas'
@@ -76,20 +76,6 @@ function EditorPago ({ reserva, onGuardado, onCerrar }) {
       {error && <p role='alert' className='w-full text-sm text-red-600'>{error}</p>}
     </div>
   )
-}
-
-// true en pantallas < md (768px). Se renderiza UNA sola versión (tarjetas o tabla) para no duplicar ids del editor.
-function useEsMovil () {
-  const q = '(max-width: 767px)'
-  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
-  useEffect(() => {
-    const mq = window.matchMedia(q)
-    const f = () => setM(mq.matches)
-    f()
-    mq.addEventListener('change', f)
-    return () => mq.removeEventListener('change', f)
-  }, [])
-  return m
 }
 
 export default function Reservas () {

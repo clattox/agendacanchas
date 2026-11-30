@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { LogoMark } from '../../components/Logo'
 import WhatsAppLink from '../../components/WhatsAppLink'
-import { INPUT, ordenarCanchas } from '../../lib/ui'
+import { INPUT, ordenarCanchas, useEsMovil } from '../../lib/ui'
 import { METODOS, aMonto, clp } from '../../lib/pagos'
 import {
   DIAS_CORTO, MESES_CORTO, fechaLocal, parseFecha, sumarDias, semanaDe, aMin, aHHMM, duracionTexto
@@ -209,6 +209,10 @@ export default function Dashboard () {
   const [loading, setLoading] = useState(true)
   const [bloqueos, setBloqueos] = useState([])
   const [modal, setModal] = useState(null) // { canchaId?, hora? } (hora en minutos)
+  const esMovil = useEsMovil()
+  // Móvil: 'todas' o el id de una cancha (se recuerda en este dispositivo)
+  const [vista, setVista] = useState(() => { try { return localStorage.getItem('ac_vista_cancha') || 'todas' } catch { return 'todas' } })
+  const elegirVista = (v) => { setVista(String(v)); try { localStorage.setItem('ac_vista_cancha', String(v)) } catch {} }
   const [resumen, setResumen] = useState(null) // conteos de la semana visible (solo lectura)
 
   useEffect(() => {
@@ -265,12 +269,15 @@ export default function Dashboard () {
     r.canchaId === cancha.id && solapa(ini, fin, aMin(r.horaInicio), aMin(r.horaFin))
   )
 
+  const unaCancha = esMovil && canchas.length > 1 ? canchas.find(c => String(c.id) === vista) : null
+  const canchasVis = unaCancha ? [unaCancha] : canchas
+
   const slotsPorCancha = new Map(canchas.map(c => [c.id, slotsDeCancha(horarios, c, diaSel)]))
 
   // Filas: inicio de cada bloque de cualquier cancha + inicio de cada reserva existente
   const filasSet = new Set()
-  slotsPorCancha.forEach(sl => sl.forEach(x => filasSet.add(x.ini)))
-  reservasDia.forEach(r => filasSet.add(aMin(r.horaInicio)))
+  canchasVis.forEach(c => (slotsPorCancha.get(c.id) || []).forEach(x => filasSet.add(x.ini)))
+  reservasDia.filter(r => canchasVis.some(c => c.id === r.canchaId)).forEach(r => filasSet.add(aMin(r.horaInicio)))
   const filas = [...filasSet].sort((a, b) => a - b)
 
   const reservasCelda = (canchaId, t) =>
@@ -363,6 +370,24 @@ export default function Dashboard () {
         })}
       </div>
 
+      {/* Móvil: elegir cancha para ver una sola columna ancha */}
+      {esMovil && canchas.length > 1 && (
+        <div role='group' aria-label='Cancha a mostrar' className='flex gap-2 overflow-x-auto pb-2 mb-1'>
+          {[['todas', 'Todas'], ...canchas.map(c => [String(c.id), c.nombre])].map(([v, t]) => (
+            <button
+              key={v}
+              onClick={() => elegirVista(v)}
+              aria-pressed={(unaCancha ? vista : 'todas') === v}
+              className={`px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap border transition-colors ${
+                (unaCancha ? vista : 'todas') === v ? 'bg-verde-600 border-verde-600 text-white' : 'bg-white border-gray-200 text-gray-600'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Grilla hora × cancha */}
       <div className={`bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto transition-opacity ${loading ? 'opacity-60' : ''}`}>
         {canchas.length === 0 ? (
@@ -370,13 +395,13 @@ export default function Dashboard () {
         ) : filas.length === 0 ? (
           <p className='text-center py-10 text-gray-400 text-sm'>Sin horario de atención este día</p>
         ) : (
-          <table className='w-full' style={{ minWidth: 80 + canchas.length * 190 }}>
+          <table className='w-full' style={{ minWidth: 80 + canchasVis.length * (unaCancha ? 240 : 190) }}>
             <thead>
               <tr className='bg-gray-50 border-b border-gray-200'>
                 <th className='sticky left-0 z-[1] bg-gray-50 w-[80px] py-2.5 px-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide border-r border-gray-100'>
                   Hora
                 </th>
-                {canchas.map(c => (
+                {canchasVis.map(c => (
                   <th key={c.id} className='py-2.5 px-3 text-left min-w-[190px] border-r border-gray-100 last:border-r-0'>
                     <div className='flex items-center gap-2.5'>
                       <LogoMark className='w-7 h-5 shrink-0 text-verde-600' />
@@ -395,7 +420,7 @@ export default function Dashboard () {
                   <td className='sticky left-0 z-[1] bg-white py-2 px-4 text-sm font-bold text-gray-700 whitespace-nowrap border-r border-gray-100'>
                     {aHHMM(t)}
                   </td>
-                  {canchas.map(c => {
+                  {canchasVis.map(c => {
                     const rs = reservasCelda(c.id, t)
                     const slot = (slotsPorCancha.get(c.id) || []).find(x => x.ini === t)
                     return (
