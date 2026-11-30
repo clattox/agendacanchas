@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import {
   CalendarDays, CalendarCheck, Clock, CheckCircle2, MapPin,
-  User, Phone, ChevronDown, CircleDot
+  User, Phone, ChevronDown, CircleDot, FileText
 } from 'lucide-react'
 import Logo from '../../components/Logo'
 import { fechaLocal, fechaLarga } from '../../lib/fechas'
@@ -62,7 +62,7 @@ export default function Reservar () {
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [recarga, setRecarga] = useState(0)
 
-  const [form, setForm] = useState({ nombre: '', telefono: '' })
+  const [form, setForm] = useState({ nombre: '', telefono: '', notas: '' })
   const [enviando, setEnviando] = useState(false)
   const [confirmacion, setConfirmacion] = useState(null)
   const [error, setError] = useState(null)
@@ -87,14 +87,16 @@ export default function Reservar () {
     return () => { cancelado = true }
   }, [slug])
 
-  // Horarios al cambiar fecha o cancha (la API responde { slots: [...] })
+  // Horarios al cambiar fecha o cancha.
+  // El backend en producción (agendacar/server/controllers/ac/publicAcController.js)
+  // responde un array [{ horaInicio, horaFin, disponible }].
   useEffect(() => {
     if (!fecha || !canchaId) { setSlots([]); return }
     let cancelado = false
     setLoadingSlots(true)
     setSlotSel(null)
     axios.get(`${API}/public/${slug}/disponibilidad`, { params: { fecha, canchaId } })
-      .then(r => { if (!cancelado) setSlots(r.data.slots || []) })
+      .then(r => { if (!cancelado) setSlots(Array.isArray(r.data) ? r.data : r.data?.slots || []) })
       .catch(() => { if (!cancelado) setSlots([]) })
       .finally(() => { if (!cancelado) setLoadingSlots(false) })
     return () => { cancelado = true }
@@ -112,12 +114,13 @@ export default function Reservar () {
       const res = await axios.post(`${API}/public/${slug}/reservar`, {
         nombre: form.nombre.trim(),
         telefono: form.telefono.trim(),
+        notas: form.notas.trim() || undefined,
         fecha,
         horaInicio: slotSel.horaInicio,
-        horaFin: slotSel.horaFin,
         canchaId
       })
-      setConfirmacion(res.data.reserva)
+      // El backend responde 201 con la reserva directamente (incluye cancha.nombre)
+      setConfirmacion(res.data.reserva || res.data)
     } catch (err) {
       setError(err.response?.data?.error || 'No pudimos crear la reserva. Intenta nuevamente.')
       // Si el horario se ocupó mientras tanto, refrescar disponibilidad
@@ -129,7 +132,7 @@ export default function Reservar () {
 
   const otraReserva = () => {
     setConfirmacion(null)
-    setForm({ nombre: '', telefono: '' })
+    setForm({ nombre: '', telefono: '', notas: '' })
     setError(null)
     setRecarga(n => n + 1)
   }
@@ -339,6 +342,17 @@ export default function Reservar () {
                         onChange={e => setForm(f => ({ ...f, telefono: e.target.value }))}
                         required
                         className={INPUT}
+                      />
+                    </div>
+                    <div className='relative'>
+                      <FileText className='absolute left-3 top-3.5 w-4 h-4 text-gray-500 pointer-events-none' />
+                      <textarea
+                        aria-label='Notas (opcional)'
+                        placeholder='Notas (opcional): cantidad de jugadores, etc.'
+                        rows={2}
+                        value={form.notas}
+                        onChange={e => setForm(f => ({ ...f, notas: e.target.value }))}
+                        className={`${INPUT} resize-none`}
                       />
                     </div>
                   </div>
