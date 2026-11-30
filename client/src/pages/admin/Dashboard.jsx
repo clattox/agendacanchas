@@ -415,7 +415,7 @@ export default function Dashboard () {
                               aria-label={`Reservar ${c.nombre} a las ${aHHMM(t)}`}
                               className='group w-full h-[68px] rounded-lg border border-dashed border-transparent hover:border-verde-400 hover:bg-verde-50 flex items-center justify-center transition-colors'
                             >
-                              <Plus className='w-4 h-4 text-verde-600 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100' />
+                              <Plus className='w-4 h-4 text-verde-600 opacity-30 md:opacity-0 md:group-hover:opacity-100 group-focus-visible:opacity-100' />
                             </button>
                           ) : (
                             <div className='h-[68px]' />

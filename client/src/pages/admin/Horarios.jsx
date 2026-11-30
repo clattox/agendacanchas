@@ -144,7 +144,7 @@ export default function Horarios () {
                     aria-checked={d.abierto}
                     aria-label={`${nombre}: ${d.abierto ? 'abierto' : 'cerrado'}`}
                     onClick={() => cambiar(n, 'abierto', !d.abierto)}
-                    className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${d.abierto ? 'bg-verde-600' : 'bg-gray-300'}`}
+                    className={`relative w-11 h-6 rounded-full before:absolute before:-inset-2 before:content-[''] transition-colors shrink-0 ${d.abierto ? 'bg-verde-600' : 'bg-gray-300'}`}
                   >
                     <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${d.abierto ? 'translate-x-5' : ''}`} />
                   </button>

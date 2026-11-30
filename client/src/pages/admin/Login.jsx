@@ -56,7 +56,7 @@ export default function Login () {
                 onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                 placeholder='admin@tucancha.cl'
                 required
-                className='w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
+                className='w-full px-4 py-2.5 text-base md:text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
               />
             </div>
 
@@ -70,7 +70,7 @@ export default function Login () {
                 onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
                 placeholder='••••••••'
                 required
-                className='w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
+                className='w-full px-4 py-2.5 text-base md:text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
               />
             </div>
 

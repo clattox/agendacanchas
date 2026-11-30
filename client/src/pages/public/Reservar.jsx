@@ -14,7 +14,7 @@ import FondoImagen from '../../components/FondoImagen'
 
 const API = import.meta.env.VITE_API_URL || '/api/ac'
 
-const INPUT = 'w-full pl-10 pr-3 py-3 text-sm bg-white border border-gray-200 rounded-xl text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
+const INPUT = 'w-full pl-10 pr-3 py-3 text-base md:text-sm bg-white border border-gray-200 rounded-xl text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
 
 // Fondo: degradé verde con líneas de cancha (CSS/SVG, sin imágenes externas)
 function FondoCancha ({ complejo }) {

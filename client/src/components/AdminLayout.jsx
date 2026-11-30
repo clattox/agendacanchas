@@ -188,7 +188,7 @@ export default function AdminLayout () {
           className={`fixed top-0 left-0 z-50 h-full w-64 bg-verde-900 flex flex-col overflow-hidden transform transition-transform ${abierto ? 'translate-x-0' : '-translate-x-full'}`}
         >
           <CampoDecor />
-          <button onClick={() => setAbierto(false)} aria-label='Cerrar menú' className='absolute top-4 right-4 p-1 text-verde-200'>
+          <button onClick={() => setAbierto(false)} aria-label='Cerrar menú' className='absolute top-3 right-3 p-2.5 text-verde-200'>
             <X className='w-5 h-5' />
           </button>
           <Contenido usuario={usuario} complejo={complejo} onLogout={handleLogout} />
