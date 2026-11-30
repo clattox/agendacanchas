@@ -175,7 +175,7 @@ export default function Reservar () {
             <img
               src={tenant.logo}
               alt={`Logo de ${tenant.nombre}`}
-              className='w-20 h-20 object-contain bg-white rounded-2xl p-2 shadow-lg mb-4 mx-auto lg:mx-0'
+              className='w-28 h-28 lg:w-32 lg:h-32 object-contain bg-white rounded-3xl p-3 shadow-2xl ring-1 ring-white/40 mb-5 mx-auto lg:mx-0'
             />
           )}
           <span className='inline-flex items-center gap-1.5 bg-white/10 ring-1 ring-white/20 text-verde-100 text-xs font-semibold px-3 py-1 rounded-full mb-5'>
