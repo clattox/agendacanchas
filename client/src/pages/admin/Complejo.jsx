@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Upload, Trash2, ExternalLink } from 'lucide-react'
+import { Upload, Trash2, ExternalLink, Copy, Check } from 'lucide-react'
 import api from '../../lib/api'
 import { INPUT } from '../../lib/ui'
 import { waLink, formatoTel } from '../../lib/contacto'
@@ -52,6 +52,7 @@ export default function Complejo () {
   const [error, setError] = useState(null)
   const [ok, setOk] = useState(false)
   const inputArchivo = useRef(null)
+  const [copiado, setCopiado] = useState(false)
 
   const aplicar = (c) => {
     setOrig(c)
@@ -108,6 +109,30 @@ export default function Complejo () {
       setError(err.response?.data?.error || 'No se pudo guardar')
     } finally {
       setGuardando(false)
+    }
+  }
+
+  // Copia el enlace del portal (con respaldo para navegadores sin Clipboard API)
+  const copiarEnlace = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(urlPortal)
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = urlPortal
+        ta.setAttribute('readonly', '')
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        const ok = document.execCommand('copy')
+        document.body.removeChild(ta)
+        if (!ok) throw new Error('copy')
+      }
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 2000)
+    } catch {
+      setError('No se pudo copiar automáticamente: selecciona el enlace y cópialo a mano')
     }
   }
 
@@ -192,7 +217,17 @@ export default function Complejo () {
           {/* Enlace del portal */}
           <div>
             <p className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1'>Enlace de tu portal</p>
-            <a href={urlPortal} target='_blank' rel='noopener noreferrer' className='text-sm text-verde-700 font-semibold hover:underline break-all'>{urlPortal}</a>
+            <div className='flex flex-wrap items-center gap-3'>
+              <a href={urlPortal} target='_blank' rel='noopener noreferrer' className='text-sm text-verde-700 font-semibold hover:underline break-all'>{urlPortal}</a>
+              <button
+                type='button'
+                onClick={copiarEnlace}
+                className='inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50 border border-gray-200 rounded-lg whitespace-nowrap'
+              >
+                {copiado ? <Check className='w-4 h-4 text-verde-600' /> : <Copy className='w-4 h-4' />}
+                <span aria-live='polite'>{copiado ? 'Copiado' : 'Copiar enlace'}</span>
+              </button>
+            </div>
           </div>
 
           {error && <p role='alert' className='text-sm text-red-600'>{error}</p>}
