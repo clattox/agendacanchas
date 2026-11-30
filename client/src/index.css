@@ -20,12 +20,3 @@ body {
     background-position: 72% center;
   }
 }
-
-/* Panel admin: textura de cancha (opacidad ya muy baja en el propio SVG). Solo decorativa. */
-.admin-patron {
-  background-color: #F0F4F0;
-  background-image: url('./assets/agendacancha-pattern.svg');
-  background-size: 1200px 800px;
-  background-repeat: repeat;
-  background-position: center top;
-}
