@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  CalendarDays, ClipboardList, LayoutGrid, Clock, Ban, Users, BarChart3, Building2, Menu, X, LogOut
+  CalendarDays, ClipboardList, LayoutGrid, Clock, Ban, Users, BarChart3, Building2, Menu, X, LogOut, CheckCircle2, AlertTriangle, XCircle
 } from 'lucide-react'
 import api from '../lib/api'
 import { clearToken } from '../lib/auth'
@@ -19,6 +19,30 @@ const NAV = [
   { id: 'complejo', label: 'Mi complejo', icon: Building2, to: '/admin/complejo' }
 ]
 
+// Aviso de suscripción (informativo): la fecha la define el superadmin. Sin fecha = activa sin restricción.
+function BannerSuscripcion ({ vencimiento }) {
+  if (vencimiento === undefined) return null
+  let Icono = CheckCircle2
+  let clase = 'bg-white/10 text-verde-100'
+  let texto = 'Suscripción activa'
+  if (vencimiento) {
+    const hoy = new Date()
+    hoy.setHours(0, 0, 0, 0)
+    const fecha = new Date(vencimiento)
+    const diff = Math.ceil((fecha - hoy) / (1000 * 60 * 60 * 24))
+    const f = fecha.toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    if (diff < 0) { Icono = XCircle; clase = 'bg-red-500/25 text-red-100'; texto = 'Suscripción vencida — contacta a soporte' }
+    else if (diff <= 7) { Icono = AlertTriangle; clase = 'bg-orange-500/25 text-orange-100'; texto = `Tu suscripción vence en ${diff} ${diff === 1 ? 'día' : 'días'} (${f})` }
+    else texto = `Suscripción activa hasta el ${f}`
+  }
+  return (
+    <div role='status' className={`mx-3 mb-4 flex items-start gap-2 rounded-lg px-3 py-2 text-xs font-medium ${clase}`}>
+      <Icono className='w-3.5 h-3.5 mt-px shrink-0' aria-hidden='true' />
+      <span>{texto}</span>
+    </div>
+  )
+}
+
 function Contenido ({ usuario, complejo, onLogout }) {
   return (
     <>
@@ -34,6 +58,7 @@ function Contenido ({ usuario, complejo, onLogout }) {
           <p className='text-white text-sm font-semibold leading-tight line-clamp-2'>{complejo.nombre}</p>
         </div>
       )}
+      {complejo && <BannerSuscripcion vencimiento={complejo.vencimiento ?? null} />}
 
       <nav className='flex-1 px-3 space-y-1 overflow-y-auto'>
         {NAV.map(({ id, label, icon: Icon, to, end }) => (
