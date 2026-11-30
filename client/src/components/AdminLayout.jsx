@@ -43,6 +43,25 @@ function BannerSuscripcion ({ vencimiento }) {
   )
 }
 
+// Líneas de cancha muy sutiles al pie del sidebar (decorativo, no interactivo)
+function CampoDecor () {
+  return (
+    <svg
+      viewBox='0 0 240 200'
+      fill='none'
+      stroke='#ffffff'
+      strokeOpacity='0.07'
+      strokeWidth='2'
+      className='absolute inset-x-0 bottom-0 -z-10 w-full pointer-events-none'
+      aria-hidden='true'
+    >
+      <circle cx='120' cy='230' r='70' />
+      <line x1='0' y1='160' x2='240' y2='160' />
+      <rect x='60' y='160' width='120' height='60' />
+    </svg>
+  )
+}
+
 function Contenido ({ usuario, complejo, onLogout }) {
   return (
     <>
@@ -147,7 +166,8 @@ export default function AdminLayout () {
     <div className='min-h-screen md:flex' style={{ background: '#F0F4F0' }}>
 
       {/* Sidebar escritorio */}
-      <aside className='hidden md:flex md:flex-col w-60 shrink-0 bg-verde-900 h-screen sticky top-0'>
+      <aside className='hidden md:flex md:flex-col w-60 shrink-0 bg-verde-900 h-screen sticky top-0 overflow-hidden'>
+        <CampoDecor />
         <Contenido usuario={usuario} complejo={complejo} onLogout={handleLogout} />
       </aside>
 
@@ -165,8 +185,9 @@ export default function AdminLayout () {
           className={`fixed inset-0 z-40 bg-black/50 transition-opacity ${abierto ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         />
         <aside
-          className={`fixed top-0 left-0 z-50 h-full w-64 bg-verde-900 flex flex-col transform transition-transform ${abierto ? 'translate-x-0' : '-translate-x-full'}`}
+          className={`fixed top-0 left-0 z-50 h-full w-64 bg-verde-900 flex flex-col overflow-hidden transform transition-transform ${abierto ? 'translate-x-0' : '-translate-x-full'}`}
         >
+          <CampoDecor />
           <button onClick={() => setAbierto(false)} aria-label='Cerrar menú' className='absolute top-4 right-4 p-1 text-verde-200'>
             <X className='w-5 h-5' />
           </button>

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../../lib/api'
 import {
-  ChevronLeft, ChevronRight, CalendarDays, CheckCircle2, Plus, X, Ban
+  ChevronLeft, ChevronRight, CalendarDays, CheckCircle2, Plus, X, Ban, Clock, Hourglass
 } from 'lucide-react'
 import { LogoMark } from '../../components/Logo'
 import WhatsAppLink from '../../components/WhatsAppLink'
@@ -11,9 +11,11 @@ import {
   DIAS_CORTO, MESES_CORTO, fechaLocal, parseFecha, sumarDias, semanaDe, aMin, aHHMM, duracionTexto
 } from '../../lib/fechas'
 
+// Estilos por estado de reserva. 'pendiente' no existe hoy en el backend: queda definido por si se agrega.
 const ESTADO = {
-  confirmada: { card: 'bg-verde-100 text-verde-900', icono: 'text-verde-600' },
-  completada: { card: 'bg-blue-100 text-blue-900', icono: 'text-blue-600' }
+  confirmada: { card: 'bg-verde-50 border-verde-600 text-verde-900', icono: 'text-verde-600', Icono: CheckCircle2 },
+  completada: { card: 'bg-blue-50 border-blue-500 text-blue-900', icono: 'text-blue-600', Icono: CheckCircle2 },
+  pendiente: { card: 'bg-amber-50 border-amber-500 text-amber-900', icono: 'text-amber-600', Icono: Hourglass }
 }
 
 // "24 – 30 nov 2026"
@@ -207,6 +209,7 @@ export default function Dashboard () {
   const [loading, setLoading] = useState(true)
   const [bloqueos, setBloqueos] = useState([])
   const [modal, setModal] = useState(null) // { canchaId?, hora? } (hora en minutos)
+  const [resumen, setResumen] = useState(null) // conteos de la semana visible (solo lectura)
 
   useEffect(() => {
     api.get('/canchas').then(r => setCanchas(ordenarCanchas(r.data.filter(c => c.activa !== false)))).catch(() => {})
@@ -228,6 +231,29 @@ export default function Dashboard () {
   }, [diaSel])
 
   const semana = semanaDe(diaSel)
+  const lunesSemana = fechaLocal(semana[0])
+  const domingoSemana = fechaLocal(semana[6])
+
+  // Resumen de la semana: mismas rutas de lectura existentes, con rango desde/hasta
+  useEffect(() => {
+    let cancelado = false
+    Promise.all([
+      api.get('/reservas', { params: { desde: lunesSemana, hasta: domingoSemana } }).then(r => r.data).catch(() => null),
+      api.get('/bloqueos', { params: { desde: lunesSemana, hasta: domingoSemana } }).then(r => r.data).catch(() => null)
+    ]).then(([rs, bs]) => {
+      if (cancelado) return
+      if (!rs || !bs) { setResumen(null); return }
+      const vivas = rs.filter(r => r.estado !== 'cancelada')
+      setResumen({
+        total: vivas.length,
+        confirmadas: vivas.filter(r => r.estado === 'confirmada').length,
+        completadas: vivas.filter(r => r.estado === 'completada').length,
+        bloqueadas: bs.length
+      })
+    })
+    return () => { cancelado = true }
+  }, [lunesSemana, domingoSemana, reservas, bloqueos])
+
   const reservasDia = reservas.filter(r => r.fecha.startsWith(diaSel) && r.estado !== 'cancelada')
 
   // Bloqueos que aplican a una cancha en un tramo [ini, fin)
@@ -266,49 +292,54 @@ export default function Dashboard () {
     }
   }
 
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
+
   return (
     <>
-      {/* Encabezado */}
-      <div className='flex flex-wrap gap-3 items-center justify-between mb-5'>
-        <div>
-          <h1 className='text-2xl font-extrabold text-gray-900'>Calendario de reservas</h1>
-          <p className='text-sm text-gray-500'>Gestión semanal de canchas</p>
-        </div>
-        <button
-          onClick={() => setModal({})}
-          disabled={!puedeCrear}
-          title={puedeCrear ? undefined : 'Necesitas al menos una cancha activa y un día con horario de atención'}
-          className='inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-white bg-verde-700 hover:bg-verde-800 disabled:bg-gray-200 disabled:text-gray-400 rounded-xl transition-colors whitespace-nowrap'
-        >
-          <Plus className='w-4 h-4' />
-          Agregar reserva
-        </button>
-      </div>
-
-      {/* Navegación de semana */}
-      <div className='flex flex-wrap gap-3 items-center justify-between mb-3'>
-        <div className='flex items-center gap-1'>
-          <button onClick={() => setDiaSel(sumarDias(diaSel, -7))} aria-label='Semana anterior' className='p-2 bg-white hover:bg-gray-50 border border-gray-200 rounded-lg'>
-            <ChevronLeft className='w-4 h-4 text-gray-600' />
-          </button>
-          <div className='flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-semibold text-gray-800 whitespace-nowrap'>
-            <CalendarDays className='w-4 h-4 text-gray-500' />
-            {etiquetaSemana(semana)}
+      {/* Encabezado compacto: título + controles en una sola fila (envuelve en pantallas chicas) */}
+      <div className='flex flex-wrap gap-x-4 gap-y-3 items-center justify-between mb-4'>
+        <div className='flex items-center gap-3 min-w-0'>
+          <div className='hidden sm:flex w-11 h-11 shrink-0 items-center justify-center rounded-xl bg-white border border-verde-100 text-verde-600'>
+            <CalendarDays className='w-6 h-6' />
           </div>
-          <button onClick={() => setDiaSel(sumarDias(diaSel, 7))} aria-label='Semana siguiente' className='p-2 bg-white hover:bg-gray-50 border border-gray-200 rounded-lg'>
-            <ChevronRight className='w-4 h-4 text-gray-600' />
+          <div className='min-w-0'>
+            <h1 className='text-xl md:text-2xl font-extrabold text-gray-900 leading-tight'>Calendario de reservas</h1>
+            <p className='text-sm text-gray-500'>Gestión semanal de canchas</p>
+          </div>
+        </div>
+        <div className='flex flex-wrap items-center gap-2'>
+          <button
+            onClick={() => setDiaSel(hoy)}
+            className='px-3.5 py-2 text-sm font-semibold text-gray-700 bg-white hover:bg-verde-50 border border-gray-200 rounded-lg shadow-sm transition-colors whitespace-nowrap'
+          >
+            Hoy
+          </button>
+          <div className='flex items-center gap-1'>
+            <button onClick={() => setDiaSel(sumarDias(diaSel, -7))} aria-label='Semana anterior' className='p-2 bg-white hover:bg-gray-50 border border-gray-200 rounded-lg shadow-sm'>
+              <ChevronLeft className='w-4 h-4 text-gray-600' />
+            </button>
+            <div className='flex items-center gap-2 px-3 py-2 bg-white border border-gray-200 rounded-lg shadow-sm text-sm font-semibold text-gray-800 whitespace-nowrap'>
+              <CalendarDays className='w-4 h-4 text-gray-500' />
+              {etiquetaSemana(semana)}
+            </div>
+            <button onClick={() => setDiaSel(sumarDias(diaSel, 7))} aria-label='Semana siguiente' className='p-2 bg-white hover:bg-gray-50 border border-gray-200 rounded-lg shadow-sm'>
+              <ChevronRight className='w-4 h-4 text-gray-600' />
+            </button>
+          </div>
+          <button
+            onClick={() => setModal({})}
+            disabled={!puedeCrear}
+            title={puedeCrear ? undefined : 'Necesitas al menos una cancha activa y un día con horario de atención'}
+            className='inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-verde-600 hover:bg-verde-700 disabled:bg-gray-200 disabled:text-gray-400 rounded-lg shadow-sm transition-colors whitespace-nowrap'
+          >
+            <Plus className='w-4 h-4' />
+            Agregar reserva
           </button>
         </div>
-        <button
-          onClick={() => setDiaSel(hoy)}
-          className='px-3 py-2 text-sm font-semibold text-verde-700 bg-verde-50 hover:bg-verde-100 rounded-lg transition-colors whitespace-nowrap'
-        >
-          Hoy
-        </button>
       </div>
 
       {/* Días de la semana */}
-      <div className='flex gap-2 overflow-x-auto pb-1 mb-4'>
+      <div className='flex gap-2 overflow-x-auto pb-1 mb-3'>
         {semana.map(d => {
           const s = fechaLocal(d)
           const sel = s === diaSel
@@ -317,37 +348,43 @@ export default function Dashboard () {
               key={s}
               onClick={() => setDiaSel(s)}
               aria-pressed={sel}
-              className={`flex-1 min-w-[56px] px-3 py-2 rounded-xl text-center transition-colors ${
-                sel ? 'bg-verde-600 text-white shadow-sm' : 'bg-white text-gray-600 hover:bg-verde-50'
+              className={`flex-1 min-w-[64px] px-2 py-1.5 rounded-xl text-center border transition-colors ${
+                sel
+                  ? 'bg-verde-600 border-verde-600 text-white shadow-sm'
+                  : 'bg-white border-gray-200 text-gray-600 hover:bg-verde-50'
               } ${s === hoy && !sel ? 'ring-2 ring-verde-400' : ''}`}
             >
-              <div className='text-[11px] font-semibold uppercase tracking-wide'>{DIAS_CORTO[d.getDay()]}</div>
-              <div className='text-lg font-bold leading-tight'>{d.getDate()}</div>
+              <div className='text-[11px] font-bold uppercase tracking-wide'>{DIAS_CORTO[d.getDay()]}</div>
+              <div className='text-base font-bold leading-tight whitespace-nowrap'>
+                {d.getDate()} <span className={`text-xs font-semibold ${sel ? 'text-verde-100' : 'text-gray-400'}`}>{MESES_CORTO[d.getMonth()]}</span>
+              </div>
             </button>
           )
         })}
       </div>
 
       {/* Grilla hora × cancha */}
-      <div className={`bg-white rounded-2xl shadow-sm overflow-x-auto transition-opacity ${loading ? 'opacity-60' : ''}`}>
+      <div className={`bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto transition-opacity ${loading ? 'opacity-60' : ''}`}>
         {canchas.length === 0 ? (
           <p className='text-center py-10 text-gray-400 text-sm'>No hay canchas activas. Agrégalas en la sección Canchas.</p>
         ) : filas.length === 0 ? (
           <p className='text-center py-10 text-gray-400 text-sm'>Sin horario de atención este día</p>
         ) : (
-          <table className='w-full' style={{ minWidth: 88 + canchas.length * 180 }}>
+          <table className='w-full' style={{ minWidth: 80 + canchas.length * 190 }}>
             <thead>
-              <tr className='border-b border-gray-100'>
-                <th className='sticky left-0 z-[1] bg-white w-[88px] py-3 px-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide'>
+              <tr className='bg-gray-50 border-b border-gray-200'>
+                <th className='sticky left-0 z-[1] bg-gray-50 w-[80px] py-2.5 px-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide border-r border-gray-100'>
                   Hora
                 </th>
                 {canchas.map(c => (
-                  <th key={c.id} className='py-3 px-2 text-left min-w-[180px]'>
-                    <div className='flex items-center gap-2 text-sm font-bold text-gray-800 whitespace-nowrap'>
-                      <LogoMark className='w-5 h-4 text-verde-600' />
-                      {c.nombre}
+                  <th key={c.id} className='py-2.5 px-3 text-left min-w-[190px] border-r border-gray-100 last:border-r-0'>
+                    <div className='flex items-center gap-2.5'>
+                      <LogoMark className='w-7 h-5 shrink-0 text-verde-600' />
+                      <div className='min-w-0'>
+                        <div className='text-sm font-bold text-gray-900 truncate'>{c.nombre}</div>
+                        {c.deporte && <div className='text-xs font-normal text-gray-500 capitalize truncate'>{c.deporte}</div>}
+                      </div>
                     </div>
-                    <div className='text-xs font-normal text-gray-400 capitalize pl-7'>{c.deporte}</div>
                   </th>
                 ))}
               </tr>
@@ -355,18 +392,22 @@ export default function Dashboard () {
             <tbody>
               {filas.map(t => (
                 <tr key={t} className='border-b border-gray-100 last:border-0'>
-                  <td className='sticky left-0 z-[1] bg-white py-3 px-4 text-sm font-bold text-gray-700 whitespace-nowrap border-r border-gray-100'>
+                  <td className='sticky left-0 z-[1] bg-white py-2 px-4 text-sm font-bold text-gray-700 whitespace-nowrap border-r border-gray-100'>
                     {aHHMM(t)}
                   </td>
                   {canchas.map(c => {
                     const rs = reservasCelda(c.id, t)
                     const slot = (slotsPorCancha.get(c.id) || []).find(x => x.ini === t)
                     return (
-                      <td key={c.id} className='p-1.5 align-top'>
+                      <td key={c.id} className='p-1.5 align-top border-r border-gray-50 last:border-r-0'>
                         {rs.length === 0 ? (
                           slot && bloqueadoEn(c, slot.ini, slot.fin) ? (
-                            <div className='h-[68px] rounded-lg bg-gray-100 text-gray-500 text-xs font-semibold flex items-center justify-center gap-1.5' style={{ backgroundImage: 'repeating-linear-gradient(45deg, transparent 0 6px, rgba(0,0,0,0.04) 6px 12px)' }}>
-                              <Ban className='w-3.5 h-3.5' /> Bloqueado
+                            <div className='h-[68px] rounded-lg border-l-4 border-red-400 bg-red-50 text-red-800 px-3 flex items-center gap-2'>
+                              <Ban className='w-4 h-4 shrink-0 text-red-500' />
+                              <div className='min-w-0'>
+                                <div className='text-sm font-bold'>Bloqueado</div>
+                                <div className='text-xs opacity-80 whitespace-nowrap'>{aHHMM(slot.ini)} – {aHHMM(slot.fin)}</div>
+                              </div>
                             </div>
                           ) : slot && !reservadoEn(c, slot.ini, slot.fin) ? (
                             <button
@@ -383,15 +424,19 @@ export default function Dashboard () {
                           <div className='space-y-1'>
                             {rs.map(r => {
                               const est = ESTADO[r.estado] || ESTADO.confirmada
+                              const IconoEstado = est.Icono
                               return (
-                                <div key={r.id} title={`${r.nombre} · ${r.telefono}${r.notas ? ' · ' + r.notas : ''}`} className={`rounded-lg px-3 py-2 flex items-start justify-between gap-2 ${est.card}`}>
+                                <div key={r.id} title={`${r.nombre} · ${r.telefono}${r.notas ? ' · ' + r.notas : ''}`} className={`rounded-lg border-l-4 px-3 py-2 flex items-start justify-between gap-2 min-h-[68px] ${est.card}`}>
                                   <div className='min-w-0'>
-                                    <div className='text-sm font-semibold truncate'>{r.nombre}</div>
-                                    <div className='text-xs opacity-80 whitespace-nowrap'>{r.horaInicio} – {r.horaFin}</div>
+                                    <div className='text-sm font-bold truncate'>{r.nombre}</div>
+                                    <div className='text-xs opacity-80 whitespace-nowrap flex items-center gap-1'>
+                                      <Clock className='w-3 h-3 shrink-0' />
+                                      {r.horaInicio} – {r.horaFin}
+                                    </div>
                                     <div className='text-[11px] opacity-70 truncate'><WhatsAppLink tel={r.telefono} texto={`Hola ${r.nombre}, te escribimos por tu reserva de hoy a las ${r.horaInicio}.`} /></div>
                                     {r.notas && <div className='text-[11px] opacity-60 italic truncate'>{r.notas}</div>}
                                   </div>
-                                  <CheckCircle2 className={`w-5 h-5 shrink-0 ${est.icono}`} />
+                                  <IconoEstado className={`w-5 h-5 shrink-0 ${est.icono}`} />
                                 </div>
                               )
                             })}
@@ -407,14 +452,23 @@ export default function Dashboard () {
         )}
       </div>
 
-      {/* Leyenda */}
-      <div className='flex flex-wrap gap-x-5 gap-y-2 mt-4 text-sm text-gray-600'>
-        <span className='inline-flex items-center gap-1.5'>
-          <CheckCircle2 className='w-4 h-4 text-verde-600' /> Confirmada
-        </span>
-        <span className='inline-flex items-center gap-1.5'>
-          <CheckCircle2 className='w-4 h-4 text-blue-600' /> Completada
-        </span>
+      {/* Leyenda y resumen de la semana */}
+      <div className='flex flex-wrap items-center justify-between gap-x-6 gap-y-2 mt-3 px-4 py-3 bg-white rounded-xl border border-gray-100 shadow-sm text-sm text-gray-600'>
+        <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5'>
+          <span className='font-semibold text-gray-500'>Estados:</span>
+          <span className='inline-flex items-center gap-1.5 whitespace-nowrap'><CheckCircle2 className='w-4 h-4 text-verde-600' /> Confirmada</span>
+          <span className='inline-flex items-center gap-1.5 whitespace-nowrap'><CheckCircle2 className='w-4 h-4 text-blue-600' /> Completada</span>
+          <span className='inline-flex items-center gap-1.5 whitespace-nowrap'><Ban className='w-4 h-4 text-red-500' /> Bloqueado</span>
+        </div>
+        {resumen && (
+          <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5' aria-label='Resumen de la semana'>
+            <span className='font-semibold text-gray-500'>Semana:</span>
+            <span className='inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-gray-800'><CalendarDays className='w-4 h-4 text-verde-600' /> {plural(resumen.total, 'reserva', 'reservas')}</span>
+            <span className='inline-flex items-center gap-1.5 whitespace-nowrap'><CheckCircle2 className='w-4 h-4 text-verde-600' /> {plural(resumen.confirmadas, 'confirmada', 'confirmadas')}</span>
+            <span className='inline-flex items-center gap-1.5 whitespace-nowrap'><CheckCircle2 className='w-4 h-4 text-blue-600' /> {plural(resumen.completadas, 'completada', 'completadas')}</span>
+            <span className='inline-flex items-center gap-1.5 whitespace-nowrap'><Ban className='w-4 h-4 text-red-500' /> {plural(resumen.bloqueadas, 'bloqueo', 'bloqueos')}</span>
+          </div>
+        )}
       </div>
 
       {modal && (
