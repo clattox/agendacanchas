@@ -10,10 +10,11 @@ function rangoPreset (id) {
   const d = parseFecha(hoy)
   if (id === 'mes') return { desde: fechaLocal(new Date(d.getFullYear(), d.getMonth(), 1)), hasta: fechaLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0)) }
   if (id === 'mes-ant') return { desde: fechaLocal(new Date(d.getFullYear(), d.getMonth() - 1, 1)), hasta: fechaLocal(new Date(d.getFullYear(), d.getMonth(), 0)) }
+  if (id === 'prox') return { desde: hoy, hasta: sumarDias(hoy, 29) } // próximos 30 días
   return { desde: sumarDias(hoy, -29), hasta: hoy } // últimos 30 días
 }
 
-const PRESETS = [['mes', 'Este mes'], ['mes-ant', 'Mes anterior'], ['30', 'Últimos 30 días']]
+const PRESETS = [['mes', 'Este mes'], ['mes-ant', 'Mes anterior'], ['30', 'Últimos 30 días'], ['prox', 'Próximos 30 días']]
 
 function Tarjeta ({ titulo, valor, detalle }) {
   return (
@@ -65,7 +66,7 @@ export default function Reportes () {
     <>
       <div className='mb-5'>
         <h1 className='text-2xl font-extrabold text-gray-900'>Reportes</h1>
-        <p className='text-sm text-gray-500'>Cómo se usan tus canchas en el período elegido</p>
+        <p className='text-sm text-gray-500'>Cómo se usan tus canchas en el período elegido. Se cuenta por el día de la reserva (cuándo se juega), no por cuándo se hizo.</p>
       </div>
 
       <div className='bg-white rounded-2xl shadow-sm p-4 mb-5 flex flex-wrap gap-3 items-end'>
