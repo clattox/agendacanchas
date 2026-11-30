@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  CalendarDays, ClipboardList, LayoutGrid, Clock, Ban, Users, BarChart3, Menu, X, LogOut
+  CalendarDays, ClipboardList, LayoutGrid, Clock, Ban, Users, BarChart3, Building2, Menu, X, LogOut
 } from 'lucide-react'
 import api from '../lib/api'
 import { clearToken } from '../lib/auth'
@@ -15,15 +15,25 @@ const NAV = [
   { id: 'horarios', label: 'Horarios', icon: Clock, to: '/admin/horarios' },
   { id: 'bloqueos', label: 'Bloqueos', icon: Ban, to: '/admin/bloqueos' },
   { id: 'clientes', label: 'Clientes', icon: Users, to: '/admin/clientes' },
-  { id: 'reportes', label: 'Reportes', icon: BarChart3, to: '/admin/reportes' }
+  { id: 'reportes', label: 'Reportes', icon: BarChart3, to: '/admin/reportes' },
+  { id: 'complejo', label: 'Mi complejo', icon: Building2, to: '/admin/complejo' }
 ]
 
-function Contenido ({ usuario, onLogout }) {
+function Contenido ({ usuario, complejo, onLogout }) {
   return (
     <>
-      <div className='px-5 pt-6 pb-6'>
+      <div className='px-5 pt-6 pb-4'>
         <Logo />
       </div>
+
+      {complejo && (
+        <div className='mx-3 mb-4 flex items-center gap-3 rounded-xl bg-black/20 px-3 py-2.5'>
+          {complejo.logo
+            ? <img src={complejo.logo} alt='' className='w-9 h-9 shrink-0 rounded-lg bg-white object-contain p-0.5' />
+            : <div className='w-9 h-9 shrink-0 rounded-lg bg-white/10 text-verde-100 font-bold flex items-center justify-center'>{complejo.nombre.charAt(0).toUpperCase()}</div>}
+          <p className='text-white text-sm font-semibold leading-tight line-clamp-2'>{complejo.nombre}</p>
+        </div>
+      )}
 
       <nav className='flex-1 px-3 space-y-1 overflow-y-auto'>
         {NAV.map(({ id, label, icon: Icon, to, end }) => (
@@ -83,10 +93,15 @@ export default function AdminLayout () {
   const navigate = useNavigate()
   const location = useLocation()
   const [usuario, setUsuario] = useState(null)
+  const [complejo, setComplejo] = useState(null)
   const [abierto, setAbierto] = useState(false)
 
   useEffect(() => {
     api.get('/auth/me').then(r => setUsuario(r.data)).catch(() => {})
+    const cargar = () => api.get('/complejo').then(r => setComplejo(r.data)).catch(() => {})
+    cargar()
+    window.addEventListener('complejo-actualizado', cargar)
+    return () => window.removeEventListener('complejo-actualizado', cargar)
   }, [])
 
   const handleLogout = () => {
@@ -108,7 +123,7 @@ export default function AdminLayout () {
 
       {/* Sidebar escritorio */}
       <aside className='hidden md:flex md:flex-col w-60 shrink-0 bg-verde-900 h-screen sticky top-0'>
-        <Contenido usuario={usuario} onLogout={handleLogout} />
+        <Contenido usuario={usuario} complejo={complejo} onLogout={handleLogout} />
       </aside>
 
       {/* Móvil: topbar + drawer */}
@@ -130,7 +145,7 @@ export default function AdminLayout () {
           <button onClick={() => setAbierto(false)} aria-label='Cerrar menú' className='absolute top-4 right-4 p-1 text-verde-200'>
             <X className='w-5 h-5' />
           </button>
-          <Contenido usuario={usuario} onLogout={handleLogout} />
+          <Contenido usuario={usuario} complejo={complejo} onLogout={handleLogout} />
         </aside>
       </div>
 

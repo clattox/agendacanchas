@@ -3,11 +3,12 @@ import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import {
   CalendarDays, CalendarCheck, Clock, CheckCircle2, MapPin,
-  User, Phone, ChevronDown, CircleDot, FileText
+  User, Phone, ChevronDown, CircleDot, FileText, MessageCircle
 } from 'lucide-react'
 import Logo from '../../components/Logo'
 import { fechaLocal, fechaLarga, duracionTexto } from '../../lib/fechas'
 import { ordenarCanchas } from '../../lib/ui'
+import { waLink } from '../../lib/contacto'
 
 const API = import.meta.env.VITE_API_URL || '/api/ac'
 
@@ -180,6 +181,13 @@ export default function Reservar () {
 
         {/* Hero */}
         <section className='text-center lg:text-left'>
+          {tenant.logo && (
+            <img
+              src={tenant.logo}
+              alt={`Logo de ${tenant.nombre}`}
+              className='w-20 h-20 object-contain bg-white rounded-2xl p-2 shadow-lg mb-4 mx-auto lg:mx-0'
+            />
+          )}
           <span className='inline-flex items-center gap-1.5 bg-white/10 ring-1 ring-white/20 text-verde-100 text-xs font-semibold px-3 py-1 rounded-full mb-5'>
             <MapPin className='w-3.5 h-3.5' />
             {tenant.nombre}
@@ -205,6 +213,18 @@ export default function Reservar () {
               </li>
             ))}
           </ul>
+
+          {waLink(tenant.whatsapp, `Hola, quería consultar por una reserva en ${tenant.nombre}`) && (
+            <a
+              href={waLink(tenant.whatsapp, `Hola, quería consultar por una reserva en ${tenant.nombre}`)}
+              target='_blank'
+              rel='noopener noreferrer'
+              className='inline-flex items-center gap-2 mt-7 px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#1ebe5b] text-white text-sm font-bold shadow-lg transition-colors whitespace-nowrap'
+            >
+              <MessageCircle className='w-4 h-4' />
+              ¿Dudas? Escríbenos por WhatsApp
+            </a>
+          )}
         </section>
 
         {/* Tarjeta */}
@@ -236,6 +256,16 @@ export default function Reservar () {
                 >
                   Hacer otra reserva
                 </button>
+                {waLink(tenant.whatsapp, `Hola, hice una reserva a nombre de ${confirmacion.nombre} el ${fechaLarga(confirmacion.fecha.split('T')[0])} a las ${confirmacion.horaInicio}.`) && (
+                  <a
+                    href={waLink(tenant.whatsapp, `Hola, hice una reserva a nombre de ${confirmacion.nombre} el ${fechaLarga(confirmacion.fecha.split('T')[0])} a las ${confirmacion.horaInicio}.`)}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    className='mt-3 w-full inline-flex items-center justify-center gap-2 py-3 text-verde-800 font-semibold rounded-xl hover:bg-verde-50 transition-colors whitespace-nowrap'
+                  >
+                    <MessageCircle className='w-4 h-4' /> Contactar al complejo por WhatsApp
+                  </a>
+                )}
               </div>
             ) : canchas.length === 0 ? (
               <p className='text-center text-gray-500 text-sm py-8'>

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Search, CheckCircle2, XCircle } from 'lucide-react'
 import api from '../../lib/api'
 import { INPUT } from '../../lib/ui'
+import WhatsAppLink from '../../components/WhatsAppLink'
 import { fechaLocal, parseFecha, DIAS_CORTO, MESES_CORTO } from '../../lib/fechas'
 
 const ESTADOS = {
@@ -142,7 +143,7 @@ export default function Reservas () {
                     <td className='py-3 px-2 text-sm text-gray-700 whitespace-nowrap'>{r.cancha?.nombre || '—'}</td>
                     <td className='py-3 px-2'>
                       <div className='text-sm font-semibold text-gray-800'>{r.nombre}</div>
-                      <a href={`tel:${r.telefono}`} className='text-xs text-gray-500 whitespace-nowrap hover:underline'>{r.telefono}</a>
+                      <WhatsAppLink tel={r.telefono} texto={`Hola ${r.nombre}, te escribimos por tu reserva del ${fechaCorta(r.fecha)} a las ${r.horaInicio}.`} className='text-xs text-gray-500' />
                       {r.notas && <div className='text-xs text-gray-400 italic max-w-[220px] truncate' title={r.notas}>{r.notas}</div>}
                     </td>
                     <td className='py-3 px-2'>

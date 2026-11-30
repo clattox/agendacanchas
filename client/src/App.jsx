@@ -8,6 +8,7 @@ import Reservas from './pages/admin/Reservas'
 import Bloqueos from './pages/admin/Bloqueos'
 import Clientes from './pages/admin/Clientes'
 import Reportes from './pages/admin/Reportes'
+import Complejo from './pages/admin/Complejo'
 import AdminLayout from './components/AdminLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 
@@ -28,6 +29,7 @@ export default function App () {
           <Route path='/admin/bloqueos' element={<Bloqueos />} />
           <Route path='/admin/clientes' element={<Clientes />} />
           <Route path='/admin/reportes' element={<Reportes />} />
+          <Route path='/admin/complejo' element={<Complejo />} />
         </Route>
 
         {/* Raíz → redirige a login si no hay slug */}

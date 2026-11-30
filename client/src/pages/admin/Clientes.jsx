@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Search } from 'lucide-react'
 import api from '../../lib/api'
 import { INPUT } from '../../lib/ui'
+import WhatsAppLink from '../../components/WhatsAppLink'
 import { parseFecha, DIAS_CORTO, MESES_CORTO } from '../../lib/fechas'
 
 const fechaCorta = (iso) => {
@@ -72,7 +73,7 @@ export default function Clientes () {
                     {c.email && <div className='text-xs text-gray-400'>{c.email}</div>}
                   </td>
                   <td className='py-3 px-2 text-sm whitespace-nowrap'>
-                    <a href={`tel:${c.telefono}`} className='text-gray-700 hover:underline'>{c.telefono}</a>
+                    <WhatsAppLink tel={c.telefono} texto={`Hola ${c.nombre}, `} className='text-gray-700' />
                   </td>
                   <td className='py-3 px-2 text-sm font-bold text-gray-800 text-right'>{c.reservas}</td>
                   <td className='py-3 px-2 text-sm text-gray-500 text-right'>{c.canceladas}</td>

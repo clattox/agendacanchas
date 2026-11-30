@@ -4,6 +4,7 @@ import {
   ChevronLeft, ChevronRight, CalendarDays, CheckCircle2, Plus, X, Ban
 } from 'lucide-react'
 import { LogoMark } from '../../components/Logo'
+import WhatsAppLink from '../../components/WhatsAppLink'
 import { INPUT, ordenarCanchas } from '../../lib/ui'
 import {
   DIAS_CORTO, MESES_CORTO, fechaLocal, parseFecha, sumarDias, semanaDe, aMin, aHHMM, duracionTexto
@@ -353,7 +354,7 @@ export default function Dashboard () {
                                   <div className='min-w-0'>
                                     <div className='text-sm font-semibold truncate'>{r.nombre}</div>
                                     <div className='text-xs opacity-80 whitespace-nowrap'>{r.horaInicio} – {r.horaFin}</div>
-                                    <div className='text-[11px] opacity-60 truncate'>{r.telefono}</div>
+                                    <div className='text-[11px] opacity-70 truncate'><WhatsAppLink tel={r.telefono} texto={`Hola ${r.nombre}, te escribimos por tu reserva de hoy a las ${r.horaInicio}.`} /></div>
                                     {r.notas && <div className='text-[11px] opacity-60 italic truncate'>{r.notas}</div>}
                                   </div>
                                   <CheckCircle2 className={`w-5 h-5 shrink-0 ${est.icono}`} />
