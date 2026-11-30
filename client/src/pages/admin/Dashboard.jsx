@@ -53,7 +53,8 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
     canchaId: inicial.canchaId ?? canchas[0]?.id ?? '',
     hora: inicial.hora ?? '',
     pagado: '',
-    metodo: 'efectivo'
+    metodo: 'efectivo',
+    sinCosto: false
   })
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
@@ -65,7 +66,7 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
   const horaValida = !!slotSel
   const tarifa = canchaForm?.precio || 0
   const pagadoNum = aMonto(form.pagado) // null = vacío
-  const pagadoOk = form.pagado.trim() === '' || (pagadoNum !== null && pagadoNum <= tarifa)
+  const pagadoOk = form.sinCosto || form.pagado.trim() === '' || (pagadoNum !== null && pagadoNum <= tarifa)
   const completo = form.nombre.trim() && form.telefono.trim() && form.canchaId !== '' && horaValida && pagadoOk
 
   const enviar = async (e) => {
@@ -82,7 +83,8 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
         canchaId: Number(form.canchaId) || form.canchaId
       }
       if (form.notas.trim()) payload.notas = form.notas.trim()
-      if (pagadoNum > 0) { payload.montoPagado = pagadoNum; payload.metodoPago = form.metodo }
+      if (form.sinCosto) payload.sinCosto = true
+      else if (pagadoNum > 0) { payload.montoPagado = pagadoNum; payload.metodoPago = form.metodo }
       const r = await api.post('/reservas', payload)
       onCreada(r.data)
     } catch (err) {
@@ -148,7 +150,11 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
           {tarifa > 0 && (
             <div>
               <p className='text-sm text-gray-500 mb-1.5'>Tarifa: <span className='font-semibold text-gray-800'>{clp(tarifa)}</span></p>
-              <div className='flex gap-3'>
+              <label className='flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer'>
+                <input type='checkbox' checked={form.sinCosto} onChange={e => setForm(f => ({ ...f, sinCosto: e.target.checked }))} className='w-4 h-4 accent-verde-700' />
+                Sin costo (cortesía, institución…)
+              </label>
+              <div className={`flex gap-3 ${form.sinCosto ? 'hidden' : ''}`}>
                 <div className='flex-1'>
                   <label htmlFor='r-pagado' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Pago recibido (opcional)</label>
                   <div className='relative'>

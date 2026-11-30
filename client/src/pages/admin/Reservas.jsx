@@ -20,24 +20,23 @@ const fechaCorta = (iso) => {
 // Editor de pago de una reserva: el monto es el TOTAL recibido hasta ahora (no un abono nuevo)
 function EditorPago ({ reserva, onGuardado, onCerrar }) {
   const [pagado, setPagado] = useState(String(reserva.montoPagado || 0))
-  const [precio, setPrecio] = useState(String(reserva.precio || 0))
+  const [precio, setPrecio] = useState(String(reserva.precio || reserva.cancha?.precio || 0)) // sin tarifa propia (p. ej. venía de «sin costo»): propone la de la cancha
   const [metodo, setMetodo] = useState(reserva.metodoPago || 'efectivo')
+  const [sinCosto, setSinCosto] = useState(!!reserva.sinCosto)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
 
   const pNum = aMonto(precio)
   const mNum = aMonto(pagado)
-  const valido = pNum !== null && mNum !== null && mNum <= pNum
+  const valido = sinCosto || (pNum !== null && mNum !== null && mNum <= pNum)
 
   const guardar = async (monto) => {
     setGuardando(true)
     setError(null)
     try {
-      const r = await api.put(`/reservas/${reserva.id}/pago`, {
-        precio: pNum,
-        montoPagado: monto,
-        metodoPago: monto > 0 ? metodo : null
-      })
+      const r = await api.put(`/reservas/${reserva.id}/pago`, sinCosto
+        ? { sinCosto: true }
+        : { sinCosto: false, precio: pNum, montoPagado: monto, metodoPago: monto > 0 ? metodo : null })
       onGuardado(r.data)
     } catch (err) {
       setError(err.response?.data?.error || 'No se pudo guardar el pago')
@@ -48,24 +47,28 @@ function EditorPago ({ reserva, onGuardado, onCerrar }) {
 
   return (
     <div className='bg-gray-50 rounded-xl p-4 flex flex-wrap gap-3 items-end'>
-      <div className='w-36'>
+      <label className='w-full flex items-center gap-2 text-sm font-semibold text-gray-700 cursor-pointer'>
+        <input type='checkbox' checked={sinCosto} onChange={e => setSinCosto(e.target.checked)} className='w-4 h-4 accent-verde-700' />
+        Sin costo (cortesía, préstamo a una institución…)
+      </label>
+      <div className={`w-36 ${sinCosto ? 'hidden' : ''}`}>
         <label htmlFor={`pr-${reserva.id}`} className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Tarifa</label>
         <input id={`pr-${reserva.id}`} inputMode='numeric' value={precio} onChange={e => setPrecio(e.target.value)} className={INPUT} />
       </div>
-      <div className='w-36'>
+      <div className={`w-36 ${sinCosto ? 'hidden' : ''}`}>
         <label htmlFor={`pg-${reserva.id}`} className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Total pagado</label>
         <input id={`pg-${reserva.id}`} inputMode='numeric' value={pagado} onChange={e => setPagado(e.target.value)} className={INPUT} />
       </div>
-      <div className='w-40'>
+      <div className={`w-40 ${sinCosto ? 'hidden' : ''}`}>
         <label htmlFor={`mt-${reserva.id}`} className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Método</label>
         <select id={`mt-${reserva.id}`} value={metodo} onChange={e => setMetodo(e.target.value)} className={INPUT}>
           {METODOS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
         </select>
       </div>
       <button onClick={() => guardar(mNum)} disabled={!valido || guardando} className='px-4 py-2.5 text-sm font-bold text-white bg-verde-700 hover:bg-verde-800 disabled:bg-gray-200 disabled:text-gray-400 rounded-xl whitespace-nowrap'>
-        {guardando ? 'Guardando…' : 'Guardar pago'}
+        {guardando ? 'Guardando…' : (sinCosto ? 'Guardar' : 'Guardar pago')}
       </button>
-      <button onClick={() => { setPagado(String(pNum ?? 0)); guardar(pNum ?? 0) }} disabled={pNum === null || pNum <= 0 || guardando} className='px-4 py-2.5 text-sm font-bold text-verde-800 bg-verde-50 hover:bg-verde-100 disabled:opacity-50 rounded-xl whitespace-nowrap'>
+      <button onClick={() => { setPagado(String(pNum ?? 0)); guardar(pNum ?? 0) }} disabled={pNum === null || pNum <= 0 || guardando} hidden={sinCosto} className='px-4 py-2.5 text-sm font-bold text-verde-800 bg-verde-50 hover:bg-verde-100 disabled:opacity-50 rounded-xl whitespace-nowrap'>
         Marcar pagada
       </button>
       <button onClick={onCerrar} className='px-3 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 rounded-xl whitespace-nowrap'>Cerrar</button>
@@ -220,7 +223,7 @@ export default function Reservas () {
                         </div>
                       )}
                       <button onClick={() => setEditandoPago(editandoPago === r.id ? null : r.id)} className='mt-1 inline-flex items-center gap-1 text-xs font-semibold text-verde-700 hover:underline whitespace-nowrap'>
-                        <Wallet className='w-3.5 h-3.5' /> {r.precio > 0 ? 'Registrar pago' : 'Definir tarifa'}
+                        <Wallet className='w-3.5 h-3.5' /> {r.sinCosto ? 'Editar' : (r.precio > 0 ? 'Registrar pago' : 'Definir tarifa')}
                       </button>
                     </td>
                     <td className='py-3 px-4'>
@@ -252,7 +255,7 @@ export default function Reservas () {
                         <EditorPago
                           reserva={r}
                           onCerrar={() => setEditandoPago(null)}
-                          onGuardado={(u) => { setReservas(rs => rs.map(x => (x.id === u.id ? { ...x, precio: u.precio, montoPagado: u.montoPagado, metodoPago: u.metodoPago } : x))); setEditandoPago(null) }}
+                          onGuardado={(u) => { setReservas(rs => rs.map(x => (x.id === u.id ? { ...x, precio: u.precio, montoPagado: u.montoPagado, metodoPago: u.metodoPago, sinCosto: u.sinCosto } : x))); setEditandoPago(null) }}
                         />
                       </td>
                     </tr>

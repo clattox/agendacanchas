@@ -111,6 +111,11 @@ export default function Reportes () {
                 <Tarjeta titulo='Por cobrar' valor={clp(data.ingresos.porCobrar)} />
                 <Tarjeta titulo='Esperado' valor={clp(data.ingresos.esperado)} />
               </div>
+              {data.ingresos.sinCosto > 0 && (
+                <p className='text-xs text-gray-600 mt-3'>
+                  {data.ingresos.sinCosto} {data.ingresos.sinCosto === 1 ? 'reserva sin costo' : 'reservas sin costo'} (cortesías o préstamos): no suman a lo esperado.
+                </p>
+              )}
               {data.ingresos.enCanceladas > 0 && (
                 <p className='text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2 mt-3'>
                   Hay {clp(data.ingresos.enCanceladas)} recibidos en reservas canceladas que no se cuentan arriba (decide si los devuelves o los retienes).
