@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id        Int       @id @default(autoincrement())
+  nombre    String
+  slug      String    @unique  // ej: "complejo-nahuelbuta"
+  activo    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+
+  usuarios  Usuario[]
+  canchas   Cancha[]
+  horarios  Horario[]
+  bloqueos  Bloqueo[]
+  reservas  Reserva[]
+}
+
+model Usuario {
+  id        Int      @id @default(autoincrement())
+  nombre    String
+  email     String   @unique
+  password  String
+  rol       String   @default("admin") // admin | superadmin
+  tenantId  Int
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Cancha {
+  id        Int       @id @default(autoincrement())
+  nombre    String    // "Cancha 1", "Cancha Baby", etc.
+  deporte   String    @default("fútbol") // fútbol | futbolito | pádel | tenis | multicancha
+  activa    Boolean   @default(true)
+  tenantId  Int
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  reservas  Reserva[]
+
+  @@index([tenantId])
+}
+
+model Horario {
+  id             Int     @id @default(autoincrement())
+  diaSemana      Int     // 0=Domingo, 1=Lunes ... 6=Sábado
+  horaInicio     String  // "09:00"
+  horaFin        String  // "23:00"
+  activo         Boolean @default(true)
+  tenantId       Int
+  tenant         Tenant  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+}
+
+model Bloqueo {
+  id         Int      @id @default(autoincrement())
+  fecha      DateTime // fecha del bloqueo
+  horaInicio String?  // null = día completo bloqueado
+  horaFin    String?  // null = día completo bloqueado
+  motivo     String?
+  canchaId   Int?     // null = aplica a todas las canchas
+  cancha     Cancha?  @relation(fields: [canchaId], references: [id])
+  tenantId   Int
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+}
+
+model Reserva {
+  id        Int      @id @default(autoincrement())
+  nombre    String   // nombre del cliente
+  telefono  String
+  email     String?
+  fecha     DateTime // fecha de la reserva
+  horaInicio String  // "19:00"
+  horaFin    String  // "20:00"
+  estado    String   @default("confirmada") // confirmada | completada | cancelada
+  notas     String?
+  canchaId  Int
+  cancha    Cancha   @relation(fields: [canchaId], references: [id])
+  tenantId  Int
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([canchaId])
+  @@index([fecha])
+}
