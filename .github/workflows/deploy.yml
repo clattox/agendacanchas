@@ -1,5 +1,9 @@
 name: Build and Deploy to Hostinger
 
+# Hostinger sirve index.html + assets/ desde la RAÍZ del repo (sin paso de build).
+# Este workflow compila el frontend y deja el resultado ahí, para que el
+# auto-deploy de Hostinger lo publique en canchas.agendacar.cl.
+
 on:
   push:
     branches: [main]
@@ -10,38 +14,38 @@ on:
       - 'client/package*.json'
       - 'client/vite.config.js'
       - 'client/tailwind.config.js'
+      - 'client/postcss.config.js'
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-commit:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GH_PAT }}
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: client/package-lock.json
 
-      - name: Install dependencies
+      # No hay package-lock.json versionado, por eso npm install (no npm ci)
+      - run: npm install --no-audit --no-fund
         working-directory: client
-        run: npm ci
 
-      - name: Build
+      - run: npm run build
         working-directory: client
         env:
           VITE_API_URL: https://agendacar-4jau.onrender.com/api/ac
-        run: npm run build
 
-      - name: Commit dist to repo
+      - name: Publicar el build en la raíz del repo
         run: |
+          rm -rf assets
+          cp -r client/dist/assets ./assets
+          cp client/dist/index.html ./index.html
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f client/dist/
-          git diff --staged --quiet || git commit -m "build: update dist [skip ci]"
+          git add -A -f assets index.html client/dist
+          git diff --staged --quiet || git commit -m "build: actualizar sitio [skip ci]"
           git push
