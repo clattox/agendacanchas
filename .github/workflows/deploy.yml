@@ -1,19 +1,25 @@
-name: Deploy Frontend to Hostinger
+name: Build and Deploy to Hostinger
 
 on:
   push:
     branches: [main]
     paths:
-      - 'client/**'
-      - '.github/workflows/deploy.yml'
+      - 'client/src/**'
+      - 'client/public/**'
+      - 'client/index.html'
+      - 'client/package*.json'
+      - 'client/vite.config.js'
+      - 'client/tailwind.config.js'
 
 jobs:
-  deploy:
+  build-and-commit:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -29,17 +35,13 @@ jobs:
       - name: Build
         working-directory: client
         env:
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_API_URL: https://agendacar-4jau.onrender.com/api/ac
         run: npm run build
 
-      - name: Deploy via FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_HOST }}
-          username: ${{ secrets.FTP_USER }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: client/dist/
-          server-dir: ${{ secrets.FTP_PATH }}
-          exclude: |
-            **/.git*
-            **/.git*/**
+      - name: Commit dist to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f client/dist/
+          git diff --staged --quiet || git commit -m "build: update dist [skip ci]"
+          git push
