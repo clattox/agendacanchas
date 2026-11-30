@@ -51,6 +51,7 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
   const [form, setForm] = useState({
     nombre: '',
     telefono: '',
+    email: '',
     notas: '',
     canchaId: inicial.canchaId ?? canchas[0]?.id ?? '',
     hora: inicial.hora ?? '',
@@ -84,6 +85,7 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
         horaInicio: aHHMM(slotSel.ini),
         canchaId: Number(form.canchaId) || form.canchaId
       }
+      if (form.email.trim()) payload.email = form.email.trim()
       if (form.notas.trim()) payload.notas = form.notas.trim()
       if (form.sinCosto) payload.sinCosto = true
       else if (pagadoNum > 0) { payload.montoPagado = pagadoNum; payload.metodoPago = form.metodo }
@@ -148,6 +150,10 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
           <div>
             <label htmlFor='r-tel' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Teléfono</label>
             <input id='r-tel' type='tel' value={form.telefono} onChange={set('telefono')} className={INPUT} autoComplete='off' />
+          </div>
+          <div>
+            <label htmlFor='r-email' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Correo (opcional)</label>
+            <input id='r-email' type='email' inputMode='email' value={form.email} onChange={set('email')} className={INPUT} autoComplete='off' placeholder='Para enviarle la confirmación' />
           </div>
           {tarifa > 0 && (
             <div>

@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import {
   CalendarDays, CalendarCheck, Clock, CheckCircle2, MapPin,
-  User, Phone, ChevronDown, CircleDot, FileText, MessageCircle
+  User, Phone, ChevronDown, CircleDot, FileText, MessageCircle, Mail
 } from 'lucide-react'
 import Logo from '../../components/Logo'
 import { fechaLocal, fechaLarga, duracionTexto } from '../../lib/fechas'
@@ -53,7 +53,7 @@ export default function Reservar () {
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [recarga, setRecarga] = useState(0)
 
-  const [form, setForm] = useState({ nombre: '', telefono: '', notas: '' })
+  const [form, setForm] = useState({ nombre: '', telefono: '', email: '', notas: '' })
   const [enviando, setEnviando] = useState(false)
   const [confirmacion, setConfirmacion] = useState(null)
   const [error, setError] = useState(null)
@@ -106,6 +106,7 @@ export default function Reservar () {
       const res = await axios.post(`${API}/public/${slug}/reservar`, {
         nombre: form.nombre.trim(),
         telefono: form.telefono.trim(),
+        email: form.email.trim() || undefined,
         notas: form.notas.trim() || undefined,
         fecha,
         horaInicio: slotSel.horaInicio,
@@ -124,7 +125,7 @@ export default function Reservar () {
 
   const otraReserva = () => {
     setConfirmacion(null)
-    setForm({ nombre: '', telefono: '', notas: '' })
+    setForm({ nombre: '', telefono: '', email: '', notas: '' })
     setError(null)
     setRecarga(n => n + 1)
   }
@@ -230,7 +231,7 @@ export default function Reservar () {
               <div className='text-center'>
                 <CheckCircle2 className='w-14 h-14 text-verde-600 mx-auto mb-3' />
                 <h2 className='text-2xl font-extrabold text-verde-900'>¡Reserva confirmada!</h2>
-                <p className='text-gray-500 text-sm mt-1 mb-5'>Te esperamos en {tenant.nombre}</p>
+                <p className='text-gray-500 text-sm mt-1 mb-5'>Te esperamos en {tenant.nombre}{confirmacion.email ? <><br />Te enviaremos la confirmación a <span className='font-semibold text-gray-700 break-all'>{confirmacion.email}</span></> : null}</p>
                 <dl className='bg-verde-50 rounded-xl p-4 text-left text-sm space-y-2.5 mb-5'>
                   {[
                     ['Cancha', confirmacion.cancha?.nombre || canchaSel?.nombre],
@@ -375,6 +376,19 @@ export default function Reservar () {
                         value={form.telefono}
                         onChange={e => setForm(f => ({ ...f, telefono: e.target.value }))}
                         required
+                        className={INPUT}
+                      />
+                    </div>
+                    <div className='relative'>
+                      <Mail className='absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none' />
+                      <input
+                        type='email'
+                        aria-label='Correo (opcional)'
+                        placeholder='Correo (opcional) para tu confirmación'
+                        autoComplete='email'
+                        inputMode='email'
+                        value={form.email}
+                        onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                         className={INPUT}
                       />
                     </div>
