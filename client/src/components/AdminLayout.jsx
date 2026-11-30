@@ -1,20 +1,22 @@
 import { useState, useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  CalendarDays, ClipboardList, LayoutGrid, Ban, Users, BarChart3, Settings, Menu, X, LogOut
+  CalendarDays, ClipboardList, LayoutGrid, Clock, Ban, Users, BarChart3, Menu, X, LogOut
 } from 'lucide-react'
+import api from '../lib/api'
+import { clearToken } from '../lib/auth'
 import Logo from './Logo'
 
-// Solo "Calendario" está implementado; el resto se muestra como "Pronto"
+// Los ítems con "to" ya existen; el resto se muestra como "Pronto"
 // para que el dueño vea hacia dónde va el panel sin enlaces muertos.
 const NAV = [
-  { id: 'calendario', label: 'Calendario', icon: CalendarDays, activo: true },
+  { id: 'calendario', label: 'Calendario', icon: CalendarDays, to: '/admin', end: true },
   { id: 'reservas', label: 'Reservas', icon: ClipboardList },
-  { id: 'canchas', label: 'Canchas', icon: LayoutGrid },
+  { id: 'canchas', label: 'Canchas', icon: LayoutGrid, to: '/admin/canchas' },
+  { id: 'horarios', label: 'Horarios', icon: Clock, to: '/admin/horarios' },
   { id: 'bloqueos', label: 'Bloqueos', icon: Ban },
   { id: 'clientes', label: 'Clientes', icon: Users },
-  { id: 'reportes', label: 'Reportes', icon: BarChart3 },
-  { id: 'configuracion', label: 'Configuración', icon: Settings }
+  { id: 'reportes', label: 'Reportes', icon: BarChart3 }
 ]
 
 function Contenido ({ usuario, onLogout }) {
@@ -25,13 +27,21 @@ function Contenido ({ usuario, onLogout }) {
       </div>
 
       <nav className='flex-1 px-3 space-y-1 overflow-y-auto'>
-        {NAV.map(({ id, label, icon: Icon, activo }) => (
-          activo
+        {NAV.map(({ id, label, icon: Icon, to, end }) => (
+          to
             ? (
-              <div key={id} aria-current='page' className='flex items-center gap-3 px-3 py-2.5 rounded-lg bg-verde-600 text-white text-sm font-semibold'>
+              <NavLink
+                key={id}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+                    isActive ? 'bg-verde-600 text-white' : 'text-verde-100 hover:bg-white/10'
+                  }`}
+              >
                 <Icon className='w-[18px] h-[18px]' />
                 {label}
-              </div>
+              </NavLink>
               )
             : (
               <div key={id} aria-disabled='true' className='flex items-center gap-3 px-3 py-2.5 rounded-lg text-verde-200/60 text-sm font-medium cursor-default'>
@@ -69,9 +79,21 @@ function Contenido ({ usuario, onLogout }) {
   )
 }
 
-export default function AdminLayout ({ usuario, onLogout, children }) {
-  const [abierto, setAbierto] = useState(false)
+// Layout compartido de todas las páginas del admin (se usa como ruta con <Outlet />)
+export default function AdminLayout () {
+  const navigate = useNavigate()
   const location = useLocation()
+  const [usuario, setUsuario] = useState(null)
+  const [abierto, setAbierto] = useState(false)
+
+  useEffect(() => {
+    api.get('/auth/me').then(r => setUsuario(r.data)).catch(() => {})
+  }, [])
+
+  const handleLogout = () => {
+    clearToken()
+    navigate('/admin/login')
+  }
 
   // Cerrar el drawer al cambiar de ruta
   useEffect(() => { setAbierto(false) }, [location.pathname])
@@ -87,7 +109,7 @@ export default function AdminLayout ({ usuario, onLogout, children }) {
 
       {/* Sidebar escritorio */}
       <aside className='hidden md:flex md:flex-col w-60 shrink-0 bg-verde-900 h-screen sticky top-0'>
-        <Contenido usuario={usuario} onLogout={onLogout} />
+        <Contenido usuario={usuario} onLogout={handleLogout} />
       </aside>
 
       {/* Móvil: topbar + drawer */}
@@ -109,12 +131,14 @@ export default function AdminLayout ({ usuario, onLogout, children }) {
           <button onClick={() => setAbierto(false)} aria-label='Cerrar menú' className='absolute top-4 right-4 p-1 text-verde-200'>
             <X className='w-5 h-5' />
           </button>
-          <Contenido usuario={usuario} onLogout={onLogout} />
+          <Contenido usuario={usuario} onLogout={handleLogout} />
         </aside>
       </div>
 
       <div className='flex-1 min-w-0'>
-        <main className='p-4 md:p-7'>{children}</main>
+        <main className='p-4 md:p-7'>
+          <Outlet />
+        </main>
       </div>
     </div>
   )

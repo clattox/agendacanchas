@@ -1,12 +1,10 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
-import { clearToken } from '../../lib/auth'
 import {
-  ChevronLeft, ChevronRight, CalendarDays, CheckCircle2
+  ChevronLeft, ChevronRight, CalendarDays, CheckCircle2, Plus, X
 } from 'lucide-react'
-import AdminLayout from '../../components/AdminLayout'
 import { LogoMark } from '../../components/Logo'
+import { INPUT, ordenarCanchas } from '../../lib/ui'
 import {
   DIAS_CORTO, MESES_CORTO, fechaLocal, parseFecha, sumarDias, semanaDe, horaNum, horaStr
 } from '../../lib/fechas'
@@ -36,20 +34,135 @@ function horasDeAtencion (horarios, fechaStr) {
   return horas
 }
 
+function fechaLarga (fechaStr) {
+  const d = parseFecha(fechaStr)
+  return `${DIAS_CORTO[d.getDay()]} ${d.getDate()} ${MESES_CORTO[d.getMonth()]} ${d.getFullYear()}`
+}
+
+function ModalReserva ({ fecha, canchas, horasLibres, inicial, onCerrar, onCreada }) {
+  const [form, setForm] = useState({
+    nombre: '',
+    telefono: '',
+    notas: '',
+    canchaId: inicial.canchaId ?? canchas[0]?.id ?? '',
+    hora: inicial.hora ?? ''
+  })
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState(null)
+
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
+  const libres = horasLibres(Number(form.canchaId))
+  const horaValida = form.hora !== '' && libres.includes(Number(form.hora))
+  const completo = form.nombre.trim() && form.telefono.trim() && form.canchaId !== '' && horaValida
+
+  const enviar = async (e) => {
+    e.preventDefault()
+    if (!completo) return
+    setEnviando(true)
+    setError(null)
+    try {
+      const payload = {
+        nombre: form.nombre.trim(),
+        telefono: form.telefono.trim(),
+        fecha,
+        horaInicio: horaStr(Number(form.hora)),
+        canchaId: Number(form.canchaId) || form.canchaId
+      }
+      if (form.notas.trim()) payload.notas = form.notas.trim()
+      const r = await api.post('/reservas', payload)
+      onCreada(r.data)
+    } catch (err) {
+      setError(err.response?.data?.error || 'No se pudo crear la reserva')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <div className='fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4' onClick={onCerrar}>
+      <form
+        onSubmit={enviar}
+        onClick={e => e.stopPropagation()}
+        role='dialog'
+        aria-modal='true'
+        aria-labelledby='titulo-reserva'
+        className='bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-xl p-5 max-h-[92vh] overflow-y-auto'
+      >
+        <div className='flex items-start justify-between gap-3 mb-4'>
+          <div>
+            <h2 id='titulo-reserva' className='text-lg font-extrabold text-gray-900'>Nueva reserva</h2>
+            <p className='text-sm text-gray-500 capitalize'>{fechaLarga(fecha)}</p>
+          </div>
+          <button type='button' onClick={onCerrar} aria-label='Cerrar' className='p-1.5 text-gray-400 hover:text-gray-600 rounded-lg'>
+            <X className='w-5 h-5' />
+          </button>
+        </div>
+
+        <div className='space-y-3'>
+          <div className='flex gap-3'>
+            <div className='flex-1'>
+              <label htmlFor='r-cancha' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Cancha</label>
+              <select id='r-cancha' value={form.canchaId} onChange={set('canchaId')} className={INPUT}>
+                {canchas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              </select>
+            </div>
+            <div className='w-28'>
+              <label htmlFor='r-hora' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Hora</label>
+              <select id='r-hora' value={form.hora} onChange={set('hora')} className={INPUT}>
+                <option value='' disabled>—</option>
+                {libres.map(h => <option key={h} value={h}>{horaStr(h)}</option>)}
+              </select>
+            </div>
+          </div>
+          {libres.length === 0 && (
+            <p className='text-sm text-amber-700'>No hay horas libres en esta cancha para este día.</p>
+          )}
+
+          <div>
+            <label htmlFor='r-nombre' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Nombre</label>
+            <input id='r-nombre' value={form.nombre} onChange={set('nombre')} className={INPUT} autoComplete='off' />
+          </div>
+          <div>
+            <label htmlFor='r-tel' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Teléfono</label>
+            <input id='r-tel' type='tel' value={form.telefono} onChange={set('telefono')} className={INPUT} autoComplete='off' />
+          </div>
+          <div>
+            <label htmlFor='r-notas' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Notas (opcional)</label>
+            <textarea id='r-notas' rows={2} value={form.notas} onChange={set('notas')} className={INPUT} />
+          </div>
+        </div>
+
+        {error && <p role='alert' className='text-sm text-red-600 mt-3'>{error}</p>}
+
+        <div className='flex flex-wrap gap-3 justify-end mt-5'>
+          <button type='button' onClick={onCerrar} className='px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 rounded-xl whitespace-nowrap'>
+            Cancelar
+          </button>
+          <button
+            type='submit'
+            disabled={!completo || enviando}
+            className='px-5 py-2.5 text-sm font-bold text-white bg-verde-700 hover:bg-verde-800 disabled:bg-gray-200 disabled:text-gray-400 rounded-xl transition-colors whitespace-nowrap'
+          >
+            {enviando ? 'Guardando…' : 'Crear reserva'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
 export default function Dashboard () {
-  const navigate = useNavigate()
   const hoy = fechaLocal()
 
-  const [usuario, setUsuario] = useState(null)
   const [canchas, setCanchas] = useState([])
   const [horarios, setHorarios] = useState([])
   const [diaSel, setDiaSel] = useState(hoy)
   const [reservas, setReservas] = useState([])
   const [loading, setLoading] = useState(true)
+  const [modal, setModal] = useState(null) // { canchaId?, hora? }
 
   useEffect(() => {
-    api.get('/auth/me').then(r => setUsuario(r.data)).catch(() => {})
-    api.get('/canchas').then(r => setCanchas(r.data.filter(c => c.activa !== false))).catch(() => {})
+    api.get('/canchas').then(r => setCanchas(ordenarCanchas(r.data.filter(c => c.activa !== false)))).catch(() => {})
     api.get('/horarios').then(r => setHorarios(r.data)).catch(() => {})
   }, [])
 
@@ -64,31 +177,50 @@ export default function Dashboard () {
     return () => { cancelado = true }
   }, [diaSel])
 
-  const handleLogout = () => {
-    clearToken()
-    navigate('/admin/login')
-  }
-
   const semana = semanaDe(diaSel)
   const reservasDia = reservas.filter(r => r.fecha.startsWith(diaSel) && r.estado !== 'cancelada')
 
   // Filas: horas de atención del día + cualquier hora que ya tenga una reserva
-  const horasSet = new Set(horasDeAtencion(horarios, diaSel))
+  const horasAtencion = horasDeAtencion(horarios, diaSel)
+  const horasSet = new Set(horasAtencion)
   reservasDia.forEach(r => horasSet.add(horaNum(r.horaInicio)))
   const horas = [...horasSet].sort((a, b) => a - b)
 
   const reservasCelda = (canchaId, h) =>
     reservasDia.filter(r => r.canchaId === canchaId && horaNum(r.horaInicio) === h)
 
-  return (
-    <AdminLayout usuario={usuario} onLogout={handleLogout}>
+  // Horas de atención sin reserva para una cancha (solo se puede reservar dentro del horario)
+  const horasLibres = (canchaId) =>
+    horasAtencion.filter(h => reservasCelda(canchaId, h).length === 0)
 
+  const puedeCrear = canchas.length > 0 && horasAtencion.length > 0
+
+  const alCrear = (nueva) => {
+    setModal(null)
+    if (nueva && nueva.fecha && nueva.fecha.startsWith(diaSel)) {
+      setReservas(rs => [...rs.filter(r => r.id !== nueva.id), nueva])
+    } else {
+      api.get('/reservas', { params: { fecha: diaSel } }).then(r => setReservas(r.data)).catch(() => {})
+    }
+  }
+
+  return (
+    <>
       {/* Encabezado */}
       <div className='flex flex-wrap gap-3 items-center justify-between mb-5'>
         <div>
           <h1 className='text-2xl font-extrabold text-gray-900'>Calendario de reservas</h1>
           <p className='text-sm text-gray-500'>Gestión semanal de canchas</p>
         </div>
+        <button
+          onClick={() => setModal({})}
+          disabled={!puedeCrear}
+          title={puedeCrear ? undefined : 'Necesitas al menos una cancha activa y un día con horario de atención'}
+          className='inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-white bg-verde-700 hover:bg-verde-800 disabled:bg-gray-200 disabled:text-gray-400 rounded-xl transition-colors whitespace-nowrap'
+        >
+          <Plus className='w-4 h-4' />
+          Agregar reserva
+        </button>
       </div>
 
       {/* Navegación de semana */}
@@ -137,7 +269,7 @@ export default function Dashboard () {
       {/* Grilla hora × cancha */}
       <div className={`bg-white rounded-2xl shadow-sm overflow-x-auto transition-opacity ${loading ? 'opacity-60' : ''}`}>
         {canchas.length === 0 ? (
-          <p className='text-center py-10 text-gray-400 text-sm'>No hay canchas configuradas aún</p>
+          <p className='text-center py-10 text-gray-400 text-sm'>No hay canchas activas. Agrégalas en la sección Canchas.</p>
         ) : horas.length === 0 ? (
           <p className='text-center py-10 text-gray-400 text-sm'>Sin horario de atención este día</p>
         ) : (
@@ -166,10 +298,21 @@ export default function Dashboard () {
                   </td>
                   {canchas.map(c => {
                     const rs = reservasCelda(c.id, h)
+                    const enAtencion = horasAtencion.includes(h)
                     return (
                       <td key={c.id} className='p-1.5 align-top'>
                         {rs.length === 0 ? (
-                          <div className='h-[68px]' />
+                          enAtencion ? (
+                            <button
+                              onClick={() => setModal({ canchaId: c.id, hora: h })}
+                              aria-label={`Reservar ${c.nombre} a las ${horaStr(h)}`}
+                              className='group w-full h-[68px] rounded-lg border border-dashed border-transparent hover:border-verde-400 hover:bg-verde-50 flex items-center justify-center transition-colors'
+                            >
+                              <Plus className='w-4 h-4 text-verde-600 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100' />
+                            </button>
+                          ) : (
+                            <div className='h-[68px]' />
+                          )
                         ) : (
                           <div className='space-y-1'>
                             {rs.map(r => {
@@ -208,6 +351,16 @@ export default function Dashboard () {
         </span>
       </div>
 
-    </AdminLayout>
+      {modal && (
+        <ModalReserva
+          fecha={diaSel}
+          canchas={canchas}
+          horasLibres={horasLibres}
+          inicial={modal}
+          onCerrar={() => setModal(null)}
+          onCreada={alCrear}
+        />
+      )}
+    </>
   )
 }

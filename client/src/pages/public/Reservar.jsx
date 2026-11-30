@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import Logo from '../../components/Logo'
 import { fechaLocal, fechaLarga } from '../../lib/fechas'
+import { ordenarCanchas } from '../../lib/ui'
 
 const API = import.meta.env.VITE_API_URL || '/api/ac'
 
@@ -79,8 +80,9 @@ export default function Reservar () {
       .then(([t, c]) => {
         if (cancelado) return
         setTenant(t.data)
-        setCanchas(c.data)
-        setCanchaId(c.data[0]?.id ?? null)
+        const ord = ordenarCanchas(c.data)
+        setCanchas(ord)
+        setCanchaId(ord[0]?.id ?? null)
       })
       .catch(() => { if (!cancelado) setErrorTenant('Complejo no encontrado') })
       .finally(() => { if (!cancelado) setCargando(false) })

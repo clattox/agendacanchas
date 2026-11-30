@@ -1,0 +1,178 @@
+import { useState, useEffect } from 'react'
+import { Plus } from 'lucide-react'
+import api from '../../lib/api'
+import { INPUT, ordenarCanchas } from '../../lib/ui'
+import { LogoMark } from '../../components/Logo'
+
+const DEPORTES = ['fútbol', 'futbolito', 'pádel', 'tenis', 'multicancha']
+const conActual = (actual) => (!actual || DEPORTES.includes(actual) ? DEPORTES : [...DEPORTES, actual])
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+
+function Fila ({ cancha, onActualizada }) {
+  const [nombre, setNombre] = useState(cancha.nombre)
+  const [deporte, setDeporte] = useState(cancha.deporte)
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState(null)
+
+  const sucio = nombre.trim() !== cancha.nombre || deporte !== cancha.deporte
+  const valida = nombre.trim().length > 0
+
+  const guardar = async (cambios) => {
+    setGuardando(true)
+    setError(null)
+    try {
+      const r = await api.put(`/canchas/${cancha.id}`, {
+        nombre: nombre.trim(),
+        deporte,
+        activa: cancha.activa,
+        ...cambios
+      })
+      onActualizada(r.data)
+    } catch (err) {
+      setError(err.response?.data?.error || 'No se pudo guardar')
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <li className={`bg-white rounded-2xl shadow-sm p-4 ${cancha.activa ? '' : 'opacity-70'}`}>
+      <div className='flex flex-wrap gap-3 items-end'>
+        <LogoMark className={`w-7 h-5 mb-3 shrink-0 ${cancha.activa ? 'text-verde-600' : 'text-gray-400'}`} />
+
+        <div className='flex-1 min-w-[160px]'>
+          <label htmlFor={`n-${cancha.id}`} className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Nombre</label>
+          <input id={`n-${cancha.id}`} value={nombre} onChange={e => setNombre(e.target.value)} className={INPUT} />
+        </div>
+
+        <div className='w-40'>
+          <label htmlFor={`d-${cancha.id}`} className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Deporte</label>
+          <select id={`d-${cancha.id}`} value={deporte} onChange={e => setDeporte(e.target.value)} className={INPUT}>
+            {conActual(deporte).map(d => <option key={d} value={d}>{cap(d)}</option>)}
+          </select>
+        </div>
+
+        <button
+          onClick={() => guardar({})}
+          disabled={!sucio || !valida || guardando}
+          className='px-4 py-2.5 text-sm font-bold text-white bg-verde-700 hover:bg-verde-800 disabled:bg-gray-200 disabled:text-gray-400 rounded-xl transition-colors whitespace-nowrap'
+        >
+          {guardando ? 'Guardando…' : 'Guardar'}
+        </button>
+
+        <div className='flex items-center gap-2 pb-2.5'>
+          <button
+            role='switch'
+            aria-checked={cancha.activa}
+            aria-label={cancha.activa ? 'Desactivar cancha' : 'Activar cancha'}
+            disabled={guardando}
+            onClick={() => guardar({ activa: !cancha.activa })}
+            className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${cancha.activa ? 'bg-verde-600' : 'bg-gray-300'}`}
+          >
+            <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${cancha.activa ? 'translate-x-5' : ''}`} />
+          </button>
+          <span className='text-sm text-gray-600 whitespace-nowrap'>{cancha.activa ? 'Activa' : 'Desactivada'}</span>
+        </div>
+      </div>
+
+      {error && <p role='alert' className='text-sm text-red-600 mt-2'>{error}</p>}
+    </li>
+  )
+}
+
+export default function Canchas () {
+  const [canchas, setCanchas] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(null)
+
+  const [nuevo, setNuevo] = useState({ nombre: '', deporte: 'fútbol' })
+  const [agregando, setAgregando] = useState(false)
+  const [errorNuevo, setErrorNuevo] = useState(null)
+
+  useEffect(() => {
+    api.get('/canchas')
+      .then(r => setCanchas(ordenarCanchas(r.data)))
+      .catch(() => setErrorCarga('No se pudieron cargar las canchas'))
+      .finally(() => setCargando(false))
+  }, [])
+
+  const agregar = async (e) => {
+    e.preventDefault()
+    if (!nuevo.nombre.trim()) return
+    setAgregando(true)
+    setErrorNuevo(null)
+    try {
+      const r = await api.post('/canchas', { nombre: nuevo.nombre.trim(), deporte: nuevo.deporte })
+      setCanchas(cs => ordenarCanchas([...cs, r.data]))
+      setNuevo(n => ({ ...n, nombre: '' }))
+    } catch (err) {
+      setErrorNuevo(err.response?.data?.error || 'No se pudo agregar la cancha')
+    } finally {
+      setAgregando(false)
+    }
+  }
+
+  const reemplazar = (c) => setCanchas(cs => ordenarCanchas(cs.map(x => (x.id === c.id ? c : x))))
+  const activas = canchas.filter(c => c.activa).length
+
+  return (
+    <>
+      <div className='mb-5'>
+        <h1 className='text-2xl font-extrabold text-gray-900'>Canchas</h1>
+        <p className='text-sm text-gray-500'>
+          {cargando ? 'Cargando…' : `${activas} ${activas === 1 ? 'cancha activa' : 'canchas activas'} de ${canchas.length}`}
+        </p>
+      </div>
+
+      {/* Agregar */}
+      <form onSubmit={agregar} className='bg-white rounded-2xl shadow-sm p-4 mb-5'>
+        <p className='text-sm font-bold text-gray-800 mb-3'>Agregar cancha</p>
+        <div className='flex flex-wrap gap-3 items-end'>
+          <div className='flex-1 min-w-[160px]'>
+            <label htmlFor='nueva-nombre' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Nombre</label>
+            <input
+              id='nueva-nombre'
+              value={nuevo.nombre}
+              onChange={e => setNuevo(n => ({ ...n, nombre: e.target.value }))}
+              placeholder='Ej: Cancha 4, Cancha Baby'
+              className={INPUT}
+            />
+          </div>
+          <div className='w-40'>
+            <label htmlFor='nueva-deporte' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Deporte</label>
+            <select id='nueva-deporte' value={nuevo.deporte} onChange={e => setNuevo(n => ({ ...n, deporte: e.target.value }))} className={INPUT}>
+              {DEPORTES.map(d => <option key={d} value={d}>{cap(d)}</option>)}
+            </select>
+          </div>
+          <button
+            type='submit'
+            disabled={!nuevo.nombre.trim() || agregando}
+            className='inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-white bg-verde-700 hover:bg-verde-800 disabled:bg-gray-200 disabled:text-gray-400 rounded-xl transition-colors whitespace-nowrap'
+          >
+            <Plus className='w-4 h-4' />
+            {agregando ? 'Agregando…' : 'Agregar cancha'}
+          </button>
+        </div>
+        {errorNuevo && <p role='alert' className='text-sm text-red-600 mt-2'>{errorNuevo}</p>}
+      </form>
+
+      {errorCarga && <p role='alert' className='text-sm text-red-600 mb-3'>{errorCarga}</p>}
+
+      {/* Lista */}
+      {!cargando && canchas.length === 0 && !errorCarga ? (
+        <p className='text-center text-gray-400 text-sm bg-white rounded-2xl shadow-sm py-10'>
+          Aún no hay canchas. Agrega la primera arriba.
+        </p>
+      ) : (
+        <ul className='space-y-3'>
+          {canchas.map(c => <Fila key={c.id} cancha={c} onActualizada={reemplazar} />)}
+        </ul>
+      )}
+
+      <p className='text-xs text-gray-500 mt-5'>
+        Una cancha desactivada deja de aparecer en el portal de reservas y en el calendario, pero sus reservas se conservan.
+        Puedes volver a activarla cuando quieras.
+      </p>
+    </>
+  )
+}
