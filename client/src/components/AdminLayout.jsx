@@ -7,16 +7,15 @@ import api from '../lib/api'
 import { clearToken } from '../lib/auth'
 import Logo from './Logo'
 
-// Los ítems con "to" ya existen; el resto se muestra como "Pronto"
-// para que el dueño vea hacia dónde va el panel sin enlaces muertos.
+// Ítems con "to" = sección disponible; sin "to" se mostraría como "Pronto".
 const NAV = [
   { id: 'calendario', label: 'Calendario', icon: CalendarDays, to: '/admin', end: true },
-  { id: 'reservas', label: 'Reservas', icon: ClipboardList },
+  { id: 'reservas', label: 'Reservas', icon: ClipboardList, to: '/admin/reservas' },
   { id: 'canchas', label: 'Canchas', icon: LayoutGrid, to: '/admin/canchas' },
   { id: 'horarios', label: 'Horarios', icon: Clock, to: '/admin/horarios' },
-  { id: 'bloqueos', label: 'Bloqueos', icon: Ban },
-  { id: 'clientes', label: 'Clientes', icon: Users },
-  { id: 'reportes', label: 'Reportes', icon: BarChart3 }
+  { id: 'bloqueos', label: 'Bloqueos', icon: Ban, to: '/admin/bloqueos' },
+  { id: 'clientes', label: 'Clientes', icon: Users, to: '/admin/clientes' },
+  { id: 'reportes', label: 'Reportes', icon: BarChart3, to: '/admin/reportes' }
 ]
 
 function Contenido ({ usuario, onLogout }) {

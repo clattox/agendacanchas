@@ -6,7 +6,7 @@ import {
   User, Phone, ChevronDown, CircleDot, FileText
 } from 'lucide-react'
 import Logo from '../../components/Logo'
-import { fechaLocal, fechaLarga } from '../../lib/fechas'
+import { fechaLocal, fechaLarga, duracionTexto } from '../../lib/fechas'
 import { ordenarCanchas } from '../../lib/ui'
 
 const API = import.meta.env.VITE_API_URL || '/api/ac'
@@ -280,7 +280,7 @@ export default function Reservar () {
 
                 <div>
                   <p className='text-sm font-semibold text-gray-700 mb-1.5'>
-                    Elige tu horario <span className='font-normal text-gray-500'>(bloques de 1 hora)</span>
+                    Elige tu horario <span className='font-normal text-gray-500'>(bloques de {duracionTexto(canchaSel?.duracionMin || 60)})</span>
                   </p>
                   {loadingSlots ? (
                     <div className='flex justify-center py-6'>

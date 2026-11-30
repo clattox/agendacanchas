@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react'
 import api from '../../lib/api'
 import {
-  ChevronLeft, ChevronRight, CalendarDays, CheckCircle2, Plus, X
+  ChevronLeft, ChevronRight, CalendarDays, CheckCircle2, Plus, X, Ban
 } from 'lucide-react'
 import { LogoMark } from '../../components/Logo'
 import { INPUT, ordenarCanchas } from '../../lib/ui'
 import {
-  DIAS_CORTO, MESES_CORTO, fechaLocal, parseFecha, sumarDias, semanaDe, horaNum, horaStr
+  DIAS_CORTO, MESES_CORTO, fechaLocal, parseFecha, sumarDias, semanaDe, aMin, aHHMM, duracionTexto
 } from '../../lib/fechas'
 
 const ESTADO = {
@@ -25,21 +25,25 @@ function etiquetaSemana (semana) {
   return `${a.getDate()} – ${b.getDate()} ${mesB} ${b.getFullYear()}`
 }
 
-// Horas de atención (enteras) de un día según los horarios del complejo
-function horasDeAtencion (horarios, fechaStr) {
+// Bloques [ini, fin) en minutos de una cancha para un día, según el horario del complejo
+// y la duración propia de la cancha (60, 90, 120 min…)
+function slotsDeCancha (horarios, cancha, fechaStr) {
   const h = horarios.find(x => x.diaSemana === parseFecha(fechaStr).getDay() && x.activo)
   if (!h) return []
-  const horas = []
-  for (let i = horaNum(h.horaInicio); i < horaNum(h.horaFin); i++) horas.push(i)
-  return horas
+  const dur = cancha.duracionMin || 60
+  const out = []
+  for (let t = aMin(h.horaInicio); t + dur <= aMin(h.horaFin); t += dur) out.push({ ini: t, fin: t + dur })
+  return out
 }
+
+const solapa = (aI, aF, bI, bF) => aI < bF && aF > bI
 
 function fechaLarga (fechaStr) {
   const d = parseFecha(fechaStr)
   return `${DIAS_CORTO[d.getDay()]} ${d.getDate()} ${MESES_CORTO[d.getMonth()]} ${d.getFullYear()}`
 }
 
-function ModalReserva ({ fecha, canchas, horasLibres, inicial, onCerrar, onCreada }) {
+function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCreada }) {
   const [form, setForm] = useState({
     nombre: '',
     telefono: '',
@@ -51,8 +55,10 @@ function ModalReserva ({ fecha, canchas, horasLibres, inicial, onCerrar, onCread
   const [error, setError] = useState(null)
 
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
-  const libres = horasLibres(Number(form.canchaId))
-  const horaValida = form.hora !== '' && libres.includes(Number(form.hora))
+  const canchaForm = canchas.find(c => String(c.id) === String(form.canchaId))
+  const libres = canchaForm ? slotsLibres(canchaForm) : []
+  const slotSel = libres.find(sl => String(sl.ini) === String(form.hora))
+  const horaValida = !!slotSel
   const completo = form.nombre.trim() && form.telefono.trim() && form.canchaId !== '' && horaValida
 
   const enviar = async (e) => {
@@ -65,7 +71,7 @@ function ModalReserva ({ fecha, canchas, horasLibres, inicial, onCerrar, onCread
         nombre: form.nombre.trim(),
         telefono: form.telefono.trim(),
         fecha,
-        horaInicio: horaStr(Number(form.hora)),
+        horaInicio: aHHMM(slotSel.ini),
         canchaId: Number(form.canchaId) || form.canchaId
       }
       if (form.notas.trim()) payload.notas = form.notas.trim()
@@ -110,10 +116,15 @@ function ModalReserva ({ fecha, canchas, horasLibres, inicial, onCerrar, onCread
               <label htmlFor='r-hora' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Hora</label>
               <select id='r-hora' value={form.hora} onChange={set('hora')} className={INPUT}>
                 <option value='' disabled>—</option>
-                {libres.map(h => <option key={h} value={h}>{horaStr(h)}</option>)}
+                {libres.map(sl => <option key={sl.ini} value={sl.ini}>{aHHMM(sl.ini)}</option>)}
               </select>
             </div>
           </div>
+          {slotSel && (
+            <p className='text-sm text-gray-500'>
+              Bloque de {duracionTexto(slotSel.fin - slotSel.ini)}: {aHHMM(slotSel.ini)} – {aHHMM(slotSel.fin)}
+            </p>
+          )}
           {libres.length === 0 && (
             <p className='text-sm text-amber-700'>No hay horas libres en esta cancha para este día.</p>
           )}
@@ -159,14 +170,15 @@ export default function Dashboard () {
   const [diaSel, setDiaSel] = useState(hoy)
   const [reservas, setReservas] = useState([])
   const [loading, setLoading] = useState(true)
-  const [modal, setModal] = useState(null) // { canchaId?, hora? }
+  const [bloqueos, setBloqueos] = useState([])
+  const [modal, setModal] = useState(null) // { canchaId?, hora? } (hora en minutos)
 
   useEffect(() => {
     api.get('/canchas').then(r => setCanchas(ordenarCanchas(r.data.filter(c => c.activa !== false)))).catch(() => {})
     api.get('/horarios').then(r => setHorarios(r.data)).catch(() => {})
   }, [])
 
-  // Reservas del día seleccionado
+  // Reservas y bloqueos del día seleccionado
   useEffect(() => {
     let cancelado = false
     setLoading(true)
@@ -174,26 +186,41 @@ export default function Dashboard () {
       .then(r => { if (!cancelado) setReservas(r.data) })
       .catch(() => { if (!cancelado) setReservas([]) })
       .finally(() => { if (!cancelado) setLoading(false) })
+    api.get('/bloqueos', { params: { desde: diaSel, hasta: diaSel } })
+      .then(r => { if (!cancelado) setBloqueos(r.data) })
+      .catch(() => { if (!cancelado) setBloqueos([]) })
     return () => { cancelado = true }
   }, [diaSel])
 
   const semana = semanaDe(diaSel)
   const reservasDia = reservas.filter(r => r.fecha.startsWith(diaSel) && r.estado !== 'cancelada')
 
-  // Filas: horas de atención del día + cualquier hora que ya tenga una reserva
-  const horasAtencion = horasDeAtencion(horarios, diaSel)
-  const horasSet = new Set(horasAtencion)
-  reservasDia.forEach(r => horasSet.add(horaNum(r.horaInicio)))
-  const horas = [...horasSet].sort((a, b) => a - b)
+  // Bloqueos que aplican a una cancha en un tramo [ini, fin)
+  const bloqueadoEn = (cancha, ini, fin) => bloqueos.some(b =>
+    (b.canchaId == null || b.canchaId === cancha.id) &&
+    (!b.horaInicio || solapa(ini, fin, aMin(b.horaInicio), aMin(b.horaFin || '24:00')))
+  )
+  const reservadoEn = (cancha, ini, fin) => reservasDia.some(r =>
+    r.canchaId === cancha.id && solapa(ini, fin, aMin(r.horaInicio), aMin(r.horaFin))
+  )
 
-  const reservasCelda = (canchaId, h) =>
-    reservasDia.filter(r => r.canchaId === canchaId && horaNum(r.horaInicio) === h)
+  const slotsPorCancha = new Map(canchas.map(c => [c.id, slotsDeCancha(horarios, c, diaSel)]))
 
-  // Horas de atención sin reserva para una cancha (solo se puede reservar dentro del horario)
-  const horasLibres = (canchaId) =>
-    horasAtencion.filter(h => reservasCelda(canchaId, h).length === 0)
+  // Filas: inicio de cada bloque de cualquier cancha + inicio de cada reserva existente
+  const filasSet = new Set()
+  slotsPorCancha.forEach(sl => sl.forEach(x => filasSet.add(x.ini)))
+  reservasDia.forEach(r => filasSet.add(aMin(r.horaInicio)))
+  const filas = [...filasSet].sort((a, b) => a - b)
 
-  const puedeCrear = canchas.length > 0 && horasAtencion.length > 0
+  const reservasCelda = (canchaId, t) =>
+    reservasDia.filter(r => r.canchaId === canchaId && aMin(r.horaInicio) === t)
+
+  // Bloques libres (sin reserva ni bloqueo) de una cancha en el día
+  const slotsLibres = (cancha) =>
+    (slotsPorCancha.get(cancha.id) || slotsDeCancha(horarios, cancha, diaSel))
+      .filter(sl => !reservadoEn(cancha, sl.ini, sl.fin) && !bloqueadoEn(cancha, sl.ini, sl.fin))
+
+  const puedeCrear = canchas.some(c => (slotsPorCancha.get(c.id) || []).length > 0)
 
   const alCrear = (nueva) => {
     setModal(null)
@@ -270,7 +297,7 @@ export default function Dashboard () {
       <div className={`bg-white rounded-2xl shadow-sm overflow-x-auto transition-opacity ${loading ? 'opacity-60' : ''}`}>
         {canchas.length === 0 ? (
           <p className='text-center py-10 text-gray-400 text-sm'>No hay canchas activas. Agrégalas en la sección Canchas.</p>
-        ) : horas.length === 0 ? (
+        ) : filas.length === 0 ? (
           <p className='text-center py-10 text-gray-400 text-sm'>Sin horario de atención este día</p>
         ) : (
           <table className='w-full' style={{ minWidth: 88 + canchas.length * 180 }}>
@@ -291,21 +318,25 @@ export default function Dashboard () {
               </tr>
             </thead>
             <tbody>
-              {horas.map(h => (
-                <tr key={h} className='border-b border-gray-100 last:border-0'>
+              {filas.map(t => (
+                <tr key={t} className='border-b border-gray-100 last:border-0'>
                   <td className='sticky left-0 z-[1] bg-white py-3 px-4 text-sm font-bold text-gray-700 whitespace-nowrap border-r border-gray-100'>
-                    {horaStr(h)}
+                    {aHHMM(t)}
                   </td>
                   {canchas.map(c => {
-                    const rs = reservasCelda(c.id, h)
-                    const enAtencion = horasAtencion.includes(h)
+                    const rs = reservasCelda(c.id, t)
+                    const slot = (slotsPorCancha.get(c.id) || []).find(x => x.ini === t)
                     return (
                       <td key={c.id} className='p-1.5 align-top'>
                         {rs.length === 0 ? (
-                          enAtencion ? (
+                          slot && bloqueadoEn(c, slot.ini, slot.fin) ? (
+                            <div className='h-[68px] rounded-lg bg-gray-100 text-gray-500 text-xs font-semibold flex items-center justify-center gap-1.5' style={{ backgroundImage: 'repeating-linear-gradient(45deg, transparent 0 6px, rgba(0,0,0,0.04) 6px 12px)' }}>
+                              <Ban className='w-3.5 h-3.5' /> Bloqueado
+                            </div>
+                          ) : slot && !reservadoEn(c, slot.ini, slot.fin) ? (
                             <button
-                              onClick={() => setModal({ canchaId: c.id, hora: h })}
-                              aria-label={`Reservar ${c.nombre} a las ${horaStr(h)}`}
+                              onClick={() => setModal({ canchaId: c.id, hora: slot.ini })}
+                              aria-label={`Reservar ${c.nombre} a las ${aHHMM(t)}`}
                               className='group w-full h-[68px] rounded-lg border border-dashed border-transparent hover:border-verde-400 hover:bg-verde-50 flex items-center justify-center transition-colors'
                             >
                               <Plus className='w-4 h-4 text-verde-600 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100' />
@@ -355,7 +386,7 @@ export default function Dashboard () {
         <ModalReserva
           fecha={diaSel}
           canchas={canchas}
-          horasLibres={horasLibres}
+          slotsLibres={slotsLibres}
           inicial={modal}
           onCerrar={() => setModal(null)}
           onCreada={alCrear}

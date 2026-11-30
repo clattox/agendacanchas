@@ -4,6 +4,10 @@ import Login from './pages/admin/Login'
 import Dashboard from './pages/admin/Dashboard'
 import Canchas from './pages/admin/Canchas'
 import Horarios from './pages/admin/Horarios'
+import Reservas from './pages/admin/Reservas'
+import Bloqueos from './pages/admin/Bloqueos'
+import Clientes from './pages/admin/Clientes'
+import Reportes from './pages/admin/Reportes'
 import AdminLayout from './components/AdminLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 
@@ -20,6 +24,10 @@ export default function App () {
           <Route path='/admin' element={<Dashboard />} />
           <Route path='/admin/canchas' element={<Canchas />} />
           <Route path='/admin/horarios' element={<Horarios />} />
+          <Route path='/admin/reservas' element={<Reservas />} />
+          <Route path='/admin/bloqueos' element={<Bloqueos />} />
+          <Route path='/admin/clientes' element={<Clientes />} />
+          <Route path='/admin/reportes' element={<Reportes />} />
         </Route>
 
         {/* Raíz → redirige a login si no hay slug */}

@@ -49,3 +49,23 @@ export const horaNum = (hhmm) => parseInt(hhmm.split(':')[0], 10)
 
 // 19 → '19:00'
 export const horaStr = (h) => `${pad(h)}:00`
+
+// '19:30' → 1170 (minutos desde medianoche)
+export const aMin = (hhmm) => {
+  const [h, m] = String(hhmm).split(':').map(Number)
+  return h * 60 + (m || 0)
+}
+
+// 1170 → '19:30'
+export const aHHMM = (min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`
+
+// 90 → '1 h 30 min'; 60 → '1 h'; 45 → '45 min'
+export function duracionTexto (min) {
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (h && m) return `${h} h ${m} min`
+  return h ? `${h} h` : `${m} min`
+}
+
+// Duraciones de bloque que se pueden elegir (el backend acepta 30–240 en pasos de 15)
+export const DURACIONES = [30, 45, 60, 75, 90, 105, 120, 150, 180, 240]

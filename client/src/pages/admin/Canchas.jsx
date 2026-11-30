@@ -3,18 +3,21 @@ import { Plus } from 'lucide-react'
 import api from '../../lib/api'
 import { INPUT, ordenarCanchas } from '../../lib/ui'
 import { LogoMark } from '../../components/Logo'
+import { DURACIONES, duracionTexto } from '../../lib/fechas'
 
 const DEPORTES = ['fútbol', 'futbolito', 'pádel', 'tenis', 'multicancha']
 const conActual = (actual) => (!actual || DEPORTES.includes(actual) ? DEPORTES : [...DEPORTES, actual])
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+const conDuracion = (actual) => (DURACIONES.includes(actual) ? DURACIONES : [...DURACIONES, actual].sort((a, b) => a - b))
 
 function Fila ({ cancha, onActualizada }) {
   const [nombre, setNombre] = useState(cancha.nombre)
   const [deporte, setDeporte] = useState(cancha.deporte)
+  const [duracion, setDuracion] = useState(cancha.duracionMin || 60)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
 
-  const sucio = nombre.trim() !== cancha.nombre || deporte !== cancha.deporte
+  const sucio = nombre.trim() !== cancha.nombre || deporte !== cancha.deporte || duracion !== (cancha.duracionMin || 60)
   const valida = nombre.trim().length > 0
 
   const guardar = async (cambios) => {
@@ -24,6 +27,7 @@ function Fila ({ cancha, onActualizada }) {
       const r = await api.put(`/canchas/${cancha.id}`, {
         nombre: nombre.trim(),
         deporte,
+        duracionMin: duracion,
         activa: cancha.activa,
         ...cambios
       })
@@ -49,6 +53,13 @@ function Fila ({ cancha, onActualizada }) {
           <label htmlFor={`d-${cancha.id}`} className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Deporte</label>
           <select id={`d-${cancha.id}`} value={deporte} onChange={e => setDeporte(e.target.value)} className={INPUT}>
             {conActual(deporte).map(d => <option key={d} value={d}>{cap(d)}</option>)}
+          </select>
+        </div>
+
+        <div className='w-36'>
+          <label htmlFor={`b-${cancha.id}`} className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Bloque</label>
+          <select id={`b-${cancha.id}`} value={duracion} onChange={e => setDuracion(Number(e.target.value))} className={INPUT}>
+            {conDuracion(duracion).map(d => <option key={d} value={d}>{duracionTexto(d)}</option>)}
           </select>
         </div>
 
@@ -85,7 +96,7 @@ export default function Canchas () {
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState(null)
 
-  const [nuevo, setNuevo] = useState({ nombre: '', deporte: 'fútbol' })
+  const [nuevo, setNuevo] = useState({ nombre: '', deporte: 'fútbol', duracionMin: 60 })
   const [agregando, setAgregando] = useState(false)
   const [errorNuevo, setErrorNuevo] = useState(null)
 
@@ -102,7 +113,7 @@ export default function Canchas () {
     setAgregando(true)
     setErrorNuevo(null)
     try {
-      const r = await api.post('/canchas', { nombre: nuevo.nombre.trim(), deporte: nuevo.deporte })
+      const r = await api.post('/canchas', { nombre: nuevo.nombre.trim(), deporte: nuevo.deporte, duracionMin: nuevo.duracionMin })
       setCanchas(cs => ordenarCanchas([...cs, r.data]))
       setNuevo(n => ({ ...n, nombre: '' }))
     } catch (err) {
@@ -144,6 +155,12 @@ export default function Canchas () {
               {DEPORTES.map(d => <option key={d} value={d}>{cap(d)}</option>)}
             </select>
           </div>
+          <div className='w-36'>
+            <label htmlFor='nueva-bloque' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Bloque</label>
+            <select id='nueva-bloque' value={nuevo.duracionMin} onChange={e => setNuevo(n => ({ ...n, duracionMin: Number(e.target.value) }))} className={INPUT}>
+              {DURACIONES.map(d => <option key={d} value={d}>{duracionTexto(d)}</option>)}
+            </select>
+          </div>
           <button
             type='submit'
             disabled={!nuevo.nombre.trim() || agregando}
@@ -172,6 +189,7 @@ export default function Canchas () {
       <p className='text-xs text-gray-500 mt-5'>
         Una cancha desactivada deja de aparecer en el portal de reservas y en el calendario, pero sus reservas se conservan.
         Puedes volver a activarla cuando quieras.
+        El tamaño del bloque (1 h, 1 h 30 min, 2 h…) se aplica a las nuevas reservas de esa cancha; las reservas ya hechas no cambian.
       </p>
     </>
   )

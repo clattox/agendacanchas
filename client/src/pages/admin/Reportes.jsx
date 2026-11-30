@@ -1,0 +1,141 @@
+import { useState, useEffect } from 'react'
+import api from '../../lib/api'
+import { INPUT } from '../../lib/ui'
+import { fechaLocal, parseFecha, sumarDias, DIAS_CORTO } from '../../lib/fechas'
+
+const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0] // lunes a domingo
+
+function rangoPreset (id) {
+  const hoy = fechaLocal()
+  const d = parseFecha(hoy)
+  if (id === 'mes') return { desde: fechaLocal(new Date(d.getFullYear(), d.getMonth(), 1)), hasta: fechaLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0)) }
+  if (id === 'mes-ant') return { desde: fechaLocal(new Date(d.getFullYear(), d.getMonth() - 1, 1)), hasta: fechaLocal(new Date(d.getFullYear(), d.getMonth(), 0)) }
+  return { desde: sumarDias(hoy, -29), hasta: hoy } // últimos 30 días
+}
+
+const PRESETS = [['mes', 'Este mes'], ['mes-ant', 'Mes anterior'], ['30', 'Últimos 30 días']]
+
+function Tarjeta ({ titulo, valor, detalle }) {
+  return (
+    <div className='bg-white rounded-2xl shadow-sm p-4'>
+      <p className='text-xs font-semibold text-gray-500 uppercase tracking-wide'>{titulo}</p>
+      <p className='text-3xl font-extrabold text-gray-900 mt-1'>{valor}</p>
+      {detalle && <p className='text-xs text-gray-500 mt-0.5'>{detalle}</p>}
+    </div>
+  )
+}
+
+// Barra horizontal con el valor visible (no depende solo del color)
+function Barra ({ etiqueta, valor, max, texto }) {
+  const pct = max > 0 ? Math.max(valor > 0 ? 3 : 0, (valor / max) * 100) : 0
+  return (
+    <div className='flex items-center gap-3'>
+      <span className='w-28 shrink-0 text-sm text-gray-700 truncate' title={etiqueta}>{etiqueta}</span>
+      <div className='flex-1 h-5 bg-gray-100 rounded-md overflow-hidden'>
+        <div className='h-full bg-verde-600 rounded-md' style={{ width: `${pct}%` }} />
+      </div>
+      <span className='w-24 shrink-0 text-sm font-semibold text-gray-800 text-right whitespace-nowrap'>{texto ?? valor}</span>
+    </div>
+  )
+}
+
+export default function Reportes () {
+  const [rango, setRango] = useState(() => rangoPreset('mes'))
+  const [data, setData] = useState(null)
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    if (!rango.desde || !rango.hasta || rango.hasta < rango.desde) return
+    let cancelado = false
+    setCargando(true)
+    setError(null)
+    api.get('/reportes', { params: rango })
+      .then(r => { if (!cancelado) setData(r.data) })
+      .catch(err => { if (!cancelado) setError(err.response?.data?.error || 'No se pudo cargar el reporte') })
+      .finally(() => { if (!cancelado) setCargando(false) })
+    return () => { cancelado = true }
+  }, [rango])
+
+  const invalido = rango.hasta && rango.desde && rango.hasta < rango.desde
+  const maxDia = data ? Math.max(0, ...data.porDiaSemana.map(d => d.reservas)) : 0
+  const maxHora = data ? Math.max(0, ...data.porHora.map(h => h.reservas)) : 0
+
+  return (
+    <>
+      <div className='mb-5'>
+        <h1 className='text-2xl font-extrabold text-gray-900'>Reportes</h1>
+        <p className='text-sm text-gray-500'>Cómo se usan tus canchas en el período elegido</p>
+      </div>
+
+      <div className='bg-white rounded-2xl shadow-sm p-4 mb-5 flex flex-wrap gap-3 items-end'>
+        <div className='flex flex-wrap gap-2'>
+          {PRESETS.map(([id, texto]) => (
+            <button key={id} onClick={() => setRango(rangoPreset(id))} className='px-3 py-2 text-sm font-semibold text-verde-700 bg-verde-50 hover:bg-verde-100 rounded-lg transition-colors whitespace-nowrap'>
+              {texto}
+            </button>
+          ))}
+        </div>
+        <div className='w-40'>
+          <label htmlFor='r-desde' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Desde</label>
+          <input id='r-desde' type='date' value={rango.desde} onChange={e => setRango(r => ({ ...r, desde: e.target.value }))} className={INPUT} />
+        </div>
+        <div className='w-40'>
+          <label htmlFor='r-hasta' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Hasta</label>
+          <input id='r-hasta' type='date' value={rango.hasta} min={rango.desde} onChange={e => setRango(r => ({ ...r, hasta: e.target.value }))} className={INPUT} />
+        </div>
+      </div>
+
+      {invalido && <p role='alert' className='text-sm text-red-600 mb-3'>La fecha final no puede ser anterior a la inicial</p>}
+      {error && <p role='alert' className='text-sm text-red-600 mb-3'>{error}</p>}
+
+      {data && (
+        <div className={`space-y-5 transition-opacity ${cargando ? 'opacity-60' : ''}`}>
+          <div className='grid grid-cols-2 lg:grid-cols-4 gap-3'>
+            <Tarjeta titulo='Reservas' valor={data.totales.reservas} detalle='sin contar canceladas' />
+            <Tarjeta titulo='Horas reservadas' valor={data.totales.horas} />
+            <Tarjeta titulo='Completadas' valor={data.totales.completada} detalle={`${data.totales.confirmada} confirmadas`} />
+            <Tarjeta titulo='Canceladas' valor={data.totales.cancelada} />
+          </div>
+
+          <section className='bg-white rounded-2xl shadow-sm p-5'>
+            <h2 className='text-sm font-bold text-gray-800 mb-1'>Ocupación por cancha</h2>
+            <p className='text-xs text-gray-500 mb-4'>Horas reservadas sobre las horas de atención del período (no descuenta bloqueos).</p>
+            {data.porCancha.length === 0 ? (
+              <p className='text-sm text-gray-400'>Sin canchas</p>
+            ) : (
+              <div className='space-y-2.5'>
+                {data.porCancha.map(c => (
+                  <Barra key={c.canchaId} etiqueta={c.nombre} valor={c.ocupacion ?? 0} max={100}
+                    texto={c.ocupacion == null ? `${c.reservas} res.` : `${c.ocupacion}% · ${c.reservas}`} />
+                ))}
+              </div>
+            )}
+          </section>
+
+          <div className='grid lg:grid-cols-2 gap-5'>
+            <section className='bg-white rounded-2xl shadow-sm p-5'>
+              <h2 className='text-sm font-bold text-gray-800 mb-4'>Reservas por día de la semana</h2>
+              <div className='space-y-2.5'>
+                {ORDEN_DIAS.map(d => {
+                  const x = data.porDiaSemana.find(y => y.diaSemana === d)
+                  return <Barra key={d} etiqueta={DIAS_CORTO[d]} valor={x?.reservas || 0} max={maxDia} />
+                })}
+              </div>
+            </section>
+            <section className='bg-white rounded-2xl shadow-sm p-5'>
+              <h2 className='text-sm font-bold text-gray-800 mb-4'>Horarios más pedidos</h2>
+              {data.porHora.length === 0 ? (
+                <p className='text-sm text-gray-400'>Sin reservas en el período</p>
+              ) : (
+                <div className='space-y-2.5'>
+                  {data.porHora.map(h => <Barra key={h.hora} etiqueta={h.hora} valor={h.reservas} max={maxHora} />)}
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
