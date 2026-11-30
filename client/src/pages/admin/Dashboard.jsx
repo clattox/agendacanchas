@@ -6,6 +6,7 @@ import {
 import { LogoMark } from '../../components/Logo'
 import WhatsAppLink from '../../components/WhatsAppLink'
 import { INPUT, ordenarCanchas } from '../../lib/ui'
+import { METODOS, aMonto, clp } from '../../lib/pagos'
 import {
   DIAS_CORTO, MESES_CORTO, fechaLocal, parseFecha, sumarDias, semanaDe, aMin, aHHMM, duracionTexto
 } from '../../lib/fechas'
@@ -50,7 +51,9 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
     telefono: '',
     notas: '',
     canchaId: inicial.canchaId ?? canchas[0]?.id ?? '',
-    hora: inicial.hora ?? ''
+    hora: inicial.hora ?? '',
+    pagado: '',
+    metodo: 'efectivo'
   })
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
@@ -60,7 +63,10 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
   const libres = canchaForm ? slotsLibres(canchaForm) : []
   const slotSel = libres.find(sl => String(sl.ini) === String(form.hora))
   const horaValida = !!slotSel
-  const completo = form.nombre.trim() && form.telefono.trim() && form.canchaId !== '' && horaValida
+  const tarifa = canchaForm?.precio || 0
+  const pagadoNum = aMonto(form.pagado) // null = vacío
+  const pagadoOk = form.pagado.trim() === '' || (pagadoNum !== null && pagadoNum <= tarifa)
+  const completo = form.nombre.trim() && form.telefono.trim() && form.canchaId !== '' && horaValida && pagadoOk
 
   const enviar = async (e) => {
     e.preventDefault()
@@ -76,6 +82,7 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
         canchaId: Number(form.canchaId) || form.canchaId
       }
       if (form.notas.trim()) payload.notas = form.notas.trim()
+      if (pagadoNum > 0) { payload.montoPagado = pagadoNum; payload.metodoPago = form.metodo }
       const r = await api.post('/reservas', payload)
       onCreada(r.data)
     } catch (err) {
@@ -138,6 +145,27 @@ function ModalReserva ({ fecha, canchas, slotsLibres, inicial, onCerrar, onCread
             <label htmlFor='r-tel' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Teléfono</label>
             <input id='r-tel' type='tel' value={form.telefono} onChange={set('telefono')} className={INPUT} autoComplete='off' />
           </div>
+          {tarifa > 0 && (
+            <div>
+              <p className='text-sm text-gray-500 mb-1.5'>Tarifa: <span className='font-semibold text-gray-800'>{clp(tarifa)}</span></p>
+              <div className='flex gap-3'>
+                <div className='flex-1'>
+                  <label htmlFor='r-pagado' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Pago recibido (opcional)</label>
+                  <div className='relative'>
+                    <span className='absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 pointer-events-none'>$</span>
+                    <input id='r-pagado' inputMode='numeric' value={form.pagado} onChange={set('pagado')} placeholder='0' className={`${INPUT} pl-7`} autoComplete='off' />
+                  </div>
+                </div>
+                <div className='w-36'>
+                  <label htmlFor='r-metodo' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Método</label>
+                  <select id='r-metodo' value={form.metodo} onChange={set('metodo')} className={INPUT}>
+                    {METODOS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                  </select>
+                </div>
+              </div>
+              {!pagadoOk && <p className='text-sm text-red-600 mt-1.5'>El pago no puede superar la tarifa ({clp(tarifa)})</p>}
+            </div>
+          )}
           <div>
             <label htmlFor='r-notas' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Notas (opcional)</label>
             <textarea id='r-notas' rows={2} value={form.notas} onChange={set('notas')} className={INPUT} />

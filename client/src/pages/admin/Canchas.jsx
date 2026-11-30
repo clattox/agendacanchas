@@ -4,6 +4,7 @@ import api from '../../lib/api'
 import { INPUT, ordenarCanchas } from '../../lib/ui'
 import { LogoMark } from '../../components/Logo'
 import { DURACIONES, duracionTexto } from '../../lib/fechas'
+import { aMonto, clp } from '../../lib/pagos'
 
 const DEPORTES = ['fútbol', 'futbolito', 'pádel', 'tenis', 'multicancha']
 const conActual = (actual) => (!actual || DEPORTES.includes(actual) ? DEPORTES : [...DEPORTES, actual])
@@ -14,11 +15,12 @@ function Fila ({ cancha, onActualizada }) {
   const [nombre, setNombre] = useState(cancha.nombre)
   const [deporte, setDeporte] = useState(cancha.deporte)
   const [duracion, setDuracion] = useState(cancha.duracionMin || 60)
+  const [precio, setPrecio] = useState(String(cancha.precio || 0))
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
 
-  const sucio = nombre.trim() !== cancha.nombre || deporte !== cancha.deporte || duracion !== (cancha.duracionMin || 60)
-  const valida = nombre.trim().length > 0
+  const sucio = nombre.trim() !== cancha.nombre || deporte !== cancha.deporte || duracion !== (cancha.duracionMin || 60) || (aMonto(precio) ?? 0) !== (cancha.precio || 0)
+  const valida = nombre.trim().length > 0 && aMonto(precio) !== null
 
   const guardar = async (cambios) => {
     setGuardando(true)
@@ -28,6 +30,7 @@ function Fila ({ cancha, onActualizada }) {
         nombre: nombre.trim(),
         deporte,
         duracionMin: duracion,
+        precio: aMonto(precio) ?? 0,
         activa: cancha.activa,
         ...cambios
       })
@@ -63,6 +66,14 @@ function Fila ({ cancha, onActualizada }) {
           </select>
         </div>
 
+        <div className='w-36'>
+          <label htmlFor={`p-${cancha.id}`} className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Tarifa por bloque</label>
+          <div className='relative'>
+            <span className='absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 pointer-events-none'>$</span>
+            <input id={`p-${cancha.id}`} inputMode='numeric' value={precio} onChange={e => setPrecio(e.target.value)} className={`${INPUT} pl-7`} />
+          </div>
+        </div>
+
         <button
           onClick={() => guardar({})}
           disabled={!sucio || !valida || guardando}
@@ -96,7 +107,7 @@ export default function Canchas () {
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState(null)
 
-  const [nuevo, setNuevo] = useState({ nombre: '', deporte: 'fútbol', duracionMin: 60 })
+  const [nuevo, setNuevo] = useState({ nombre: '', deporte: 'fútbol', duracionMin: 60, precio: '' })
   const [agregando, setAgregando] = useState(false)
   const [errorNuevo, setErrorNuevo] = useState(null)
 
@@ -113,9 +124,9 @@ export default function Canchas () {
     setAgregando(true)
     setErrorNuevo(null)
     try {
-      const r = await api.post('/canchas', { nombre: nuevo.nombre.trim(), deporte: nuevo.deporte, duracionMin: nuevo.duracionMin })
+      const r = await api.post('/canchas', { nombre: nuevo.nombre.trim(), deporte: nuevo.deporte, duracionMin: nuevo.duracionMin, precio: aMonto(nuevo.precio) ?? 0 })
       setCanchas(cs => ordenarCanchas([...cs, r.data]))
-      setNuevo(n => ({ ...n, nombre: '' }))
+      setNuevo(n => ({ ...n, nombre: '', precio: '' }))
     } catch (err) {
       setErrorNuevo(err.response?.data?.error || 'No se pudo agregar la cancha')
     } finally {
@@ -161,6 +172,13 @@ export default function Canchas () {
               {DURACIONES.map(d => <option key={d} value={d}>{duracionTexto(d)}</option>)}
             </select>
           </div>
+          <div className='w-36'>
+            <label htmlFor='nueva-precio' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Tarifa por bloque</label>
+            <div className='relative'>
+              <span className='absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 pointer-events-none'>$</span>
+              <input id='nueva-precio' inputMode='numeric' value={nuevo.precio} onChange={e => setNuevo(n => ({ ...n, precio: e.target.value }))} placeholder='25000' className={`${INPUT} pl-7`} />
+            </div>
+          </div>
           <button
             type='submit'
             disabled={!nuevo.nombre.trim() || agregando}
@@ -189,7 +207,7 @@ export default function Canchas () {
       <p className='text-xs text-gray-500 mt-5'>
         Una cancha desactivada deja de aparecer en el portal de reservas y en el calendario, pero sus reservas se conservan.
         Puedes volver a activarla cuando quieras.
-        El tamaño del bloque (1 h, 1 h 30 min, 2 h…) se aplica a las nuevas reservas de esa cancha; las reservas ya hechas no cambian.
+        El tamaño del bloque (1 h, 1 h 30 min, 2 h…) y la tarifa se aplican a las nuevas reservas de esa cancha; las reservas ya hechas conservan su duración y su tarifa. La tarifa es el precio de cada bloque en pesos (ej. 25000 = $25.000); con 0 la cancha queda sin tarifa y no se registran cobros.
       </p>
     </>
   )

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import Logo from '../../components/Logo'
 import { fechaLocal, fechaLarga, duracionTexto } from '../../lib/fechas'
+import { clp } from '../../lib/pagos'
 import { ordenarCanchas } from '../../lib/ui'
 import { waLink } from '../../lib/contacto'
 import FondoImagen from '../../components/FondoImagen'
@@ -236,7 +237,8 @@ export default function Reservar () {
                     ['Fecha', fechaLarga(confirmacion.fecha.split('T')[0])],
                     ['Horario', `${confirmacion.horaInicio} – ${confirmacion.horaFin}`],
                     ['Nombre', confirmacion.nombre],
-                    ['Teléfono', confirmacion.telefono]
+                    ['Teléfono', confirmacion.telefono],
+                    ...(confirmacion.precio > 0 ? [['Tarifa', clp(confirmacion.precio)]] : [])
                   ].map(([k, v]) => (
                     <div key={k} className='flex justify-between gap-4'>
                       <dt className='text-gray-500'>{k}</dt>
@@ -244,6 +246,12 @@ export default function Reservar () {
                     </div>
                   ))}
                 </dl>
+                {confirmacion.precio > 0 && tenant.datosPago && (
+                  <div className='bg-amber-50 border border-amber-200 rounded-xl p-4 text-left text-sm mb-5'>
+                    <p className='font-bold text-amber-900 mb-1.5'>Para pagar tu reserva ({clp(confirmacion.precio)})</p>
+                    <p className='text-gray-700 whitespace-pre-line break-words'>{tenant.datosPago}</p>
+                  </div>
+                )}
                 <button
                   onClick={otraReserva}
                   className='w-full py-3 bg-verde-700 hover:bg-verde-800 text-white font-bold rounded-xl transition-colors whitespace-nowrap'
@@ -304,7 +312,7 @@ export default function Reservar () {
 
                 <div>
                   <p className='text-sm font-semibold text-gray-700 mb-1.5'>
-                    Elige tu horario <span className='font-normal text-gray-500'>(bloques de {duracionTexto(canchaSel?.duracionMin || 60)})</span>
+                    Elige tu horario <span className='font-normal text-gray-500'>(bloques de {duracionTexto(canchaSel?.duracionMin || 60)}{canchaSel?.precio > 0 ? ` · ${clp(canchaSel.precio)} c/u` : ''})</span>
                   </p>
                   {loadingSlots ? (
                     <div className='flex justify-center py-6'>

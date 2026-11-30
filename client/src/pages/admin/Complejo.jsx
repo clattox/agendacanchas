@@ -45,6 +45,7 @@ export default function Complejo () {
   const [whatsapp, setWhatsapp] = useState('')
   const [logo, setLogo] = useState(null)
   const [direccion, setDireccion] = useState('')
+  const [datosPago, setDatosPago] = useState('')
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState(null)
   const [procesando, setProcesando] = useState(false)
@@ -58,6 +59,7 @@ export default function Complejo () {
     setOrig(c)
     setNombre(c.nombre)
     setDireccion(c.direccion || '')
+    setDatosPago(c.datosPago || '')
     setWhatsapp(c.whatsapp ? formatoTel(c.whatsapp) : '')
     setLogo(c.logo || null)
   }
@@ -90,6 +92,7 @@ export default function Complejo () {
   const sucio = orig && (
     nombre.trim() !== orig.nombre ||
     direccion.trim() !== (orig.direccion || '') ||
+    datosPago.trim() !== (orig.datosPago || '') ||
     (logo || null) !== (orig.logo || null) ||
     whatsapp.replace(/\D/g, '') !== (orig.whatsapp || '')
   )
@@ -101,7 +104,7 @@ export default function Complejo () {
     setError(null)
     setOk(false)
     try {
-      const r = await api.put('/complejo', { nombre: nombre.trim(), direccion: direccion.trim() || null, whatsapp: whatsapp.trim() || null, logo })
+      const r = await api.put('/complejo', { nombre: nombre.trim(), direccion: direccion.trim() || null, datosPago: datosPago.trim() || null, whatsapp: whatsapp.trim() || null, logo })
       aplicar(r.data)
       setOk(true)
       window.dispatchEvent(new Event('complejo-actualizado')) // refresca el menú lateral
@@ -212,6 +215,24 @@ export default function Complejo () {
               )}
             </div>
             <p className='text-xs text-gray-500 mt-1'>Tus clientes verán un botón para escribirte desde el portal. Déjalo vacío para no mostrarlo.</p>
+          </div>
+
+          {/* Datos de pago */}
+          <div>
+            <label htmlFor='cx-pago' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Datos para pagar (transferencia)</label>
+            <textarea
+              id='cx-pago'
+              rows={4}
+              value={datosPago}
+              maxLength={500}
+              onChange={e => { setDatosPago(e.target.value); setOk(false) }}
+              placeholder={'Banco, tipo de cuenta, número, RUT y nombre del titular, correo para el comprobante…'}
+              className={INPUT}
+            />
+            <p className='text-xs text-gray-500 mt-1'>
+              Se muestra al cliente cuando termina su reserva en el portal, junto con la tarifa. Los pagos los registras tú en Reservas: AgendaCancha todavía no cobra en línea.
+              Escribe solo datos que quieras hacer públicos. Opcional.
+            </p>
           </div>
 
           {/* Enlace del portal */}

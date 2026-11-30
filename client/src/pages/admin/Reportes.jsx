@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import api from '../../lib/api'
 import { INPUT } from '../../lib/ui'
 import { fechaLocal, parseFecha, sumarDias, DIAS_CORTO } from '../../lib/fechas'
+import { clp } from '../../lib/pagos'
 
 const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0] // lunes a domingo
 
@@ -98,6 +99,32 @@ export default function Reportes () {
             <Tarjeta titulo='Completadas' valor={data.totales.completada} detalle={`${data.totales.confirmada} confirmadas`} />
             <Tarjeta titulo='Canceladas' valor={data.totales.cancelada} />
           </div>
+
+          {data.ingresos && (
+            <section className='bg-white rounded-2xl shadow-sm p-5'>
+              <h2 className='text-sm font-bold text-gray-800 mb-1'>Ingresos</h2>
+              <p className='text-xs text-gray-500 mb-4'>
+                Según los pagos que registras en Reservas, sobre reservas no canceladas. «Esperado» suma las tarifas; «por cobrar» es lo que aún no has registrado como pagado.
+              </p>
+              <div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
+                <Tarjeta titulo='Cobrado' valor={clp(data.ingresos.cobrado)} />
+                <Tarjeta titulo='Por cobrar' valor={clp(data.ingresos.porCobrar)} />
+                <Tarjeta titulo='Esperado' valor={clp(data.ingresos.esperado)} />
+              </div>
+              {data.ingresos.enCanceladas > 0 && (
+                <p className='text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2 mt-3'>
+                  Hay {clp(data.ingresos.enCanceladas)} recibidos en reservas canceladas que no se cuentan arriba (decide si los devuelves o los retienes).
+                </p>
+              )}
+              {data.porCancha.some(c => c.cobrado > 0) && (
+                <div className='space-y-2.5 mt-4'>
+                  {data.porCancha.filter(c => c.cobrado > 0).map(c => (
+                    <Barra key={c.canchaId} etiqueta={c.nombre} valor={c.cobrado} max={Math.max(...data.porCancha.map(x => x.cobrado))} texto={clp(c.cobrado)} />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           <section className='bg-white rounded-2xl shadow-sm p-5'>
             <h2 className='text-sm font-bold text-gray-800 mb-1'>Ocupación por cancha</h2>
