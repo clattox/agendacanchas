@@ -127,6 +127,11 @@ function Contenido ({ usuario, complejo, onLogout }) {
             Cerrar sesión
           </button>
         </div>
+        <p className='mt-2 text-center text-[10px] text-verde-200/60'>
+          <a href='https://claunet.cl' target='_blank' rel='noreferrer' className='hover:text-verde-100 transition-colors'>
+            Desarrollado por ClauNet
+          </a>
+        </p>
       </div>
     </>
   )

@@ -384,7 +384,7 @@ export default function Reservar () {
                       <input
                         type='email'
                         aria-label='Correo (opcional)'
-                        placeholder='Correo (opcional) para tu confirmación'
+                        placeholder='Correo (opcional)'
                         autoComplete='email'
                         inputMode='email'
                         value={form.email}
@@ -442,7 +442,10 @@ export default function Reservar () {
       </main>
 
       <footer className='relative z-10 text-center text-xs text-verde-200/80 py-4 px-4'>
-        AgendaCancha · {tenant.nombre}
+        AgendaCancha · {tenant.nombre} ·{' '}
+        <a href='https://claunet.cl' target='_blank' rel='noreferrer' className='hover:text-white transition-colors whitespace-nowrap'>
+          Desarrollado por ClauNet
+        </a>
       </footer>
     </div>
   )
