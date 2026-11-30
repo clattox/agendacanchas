@@ -6,3 +6,26 @@ body {
   background-color: #F0F4F0;
   font-family: system-ui, -apple-system, sans-serif;
 }
+
+/* Portal público: foto de cancha nocturna (local, optimizada). En móvil, versión liviana y encuadre hacia arco y balón. */
+.fondo-portal-img {
+  background-image: url('./assets/fondo-portal.webp');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+@media (max-width: 767px) {
+  .fondo-portal-img {
+    background-image: url('./assets/fondo-portal-m.webp');
+    background-position: 72% center;
+  }
+}
+
+/* Panel admin: textura de cancha (opacidad ya muy baja en el propio SVG). Solo decorativa. */
+.admin-patron {
+  background-color: #F0F4F0;
+  background-image: url('./assets/agendacancha-pattern.svg');
+  background-size: 1200px 800px;
+  background-repeat: repeat;
+  background-position: center top;
+}

@@ -17,23 +17,10 @@ const INPUT = 'w-full pl-10 pr-3 py-3 text-sm bg-white border border-gray-200 ro
 // Fondo: degradé verde con líneas de cancha (CSS/SVG, sin imágenes externas)
 function FondoCancha () {
   return (
-    <div className='absolute inset-0 overflow-hidden' aria-hidden='true'>
-      <div className='absolute inset-0 bg-gradient-to-br from-verde-950 via-verde-900 to-verde-800' />
-      <svg
-        viewBox='0 0 1200 700'
-        preserveAspectRatio='xMidYMid slice'
-        className='absolute inset-0 w-full h-full opacity-[0.12]'
-        fill='none'
-        stroke='white'
-        strokeWidth='3'
-      >
-        <rect x='40' y='40' width='1120' height='620' rx='6' />
-        <line x1='600' y1='40' x2='600' y2='660' />
-        <circle cx='600' cy='350' r='110' />
-        <circle cx='600' cy='350' r='5' fill='white' />
-        <rect x='40' y='200' width='170' height='300' />
-        <rect x='990' y='200' width='170' height='300' />
-      </svg>
+    <div className='absolute inset-0 overflow-hidden bg-verde-950' aria-hidden='true'>
+      <div className='fondo-portal-img absolute inset-0' />
+      {/* Velo verde oscuro: mantiene el texto blanco legible sobre la foto */}
+      <div className='absolute inset-0 bg-gradient-to-br from-verde-950/75 via-verde-900/55 to-verde-900/35' />
       <div className='absolute inset-0 bg-gradient-to-t from-verde-950/60 to-transparent' />
     </div>
   )

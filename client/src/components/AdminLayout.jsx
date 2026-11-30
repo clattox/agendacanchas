@@ -149,7 +149,7 @@ export default function AdminLayout () {
         </aside>
       </div>
 
-      <div className='flex-1 min-w-0'>
+      <div className='flex-1 min-w-0 admin-patron'>
         <main className='p-4 md:p-7'>
           <Outlet />
         </main>
