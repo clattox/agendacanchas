@@ -2,246 +2,353 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
 import { clearToken } from '../../lib/auth'
-import { CalendarDays, LogOut, ChevronLeft, ChevronRight, CheckCircle, XCircle, Clock } from 'lucide-react'
+import {
+  ChevronLeft, ChevronRight, CalendarDays, CheckCircle2, Plus, X
+} from 'lucide-react'
+import AdminLayout from '../../components/AdminLayout'
+import { LogoMark } from '../../components/Logo'
+import {
+  DIAS_CORTO, MESES_CORTO, fechaLocal, parseFecha, sumarDias, semanaDe, horaNum, horaStr
+} from '../../lib/fechas'
 
-const DIAS_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
-const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
-
-function formatFecha (date) {
-  return date.toISOString().split('T')[0]
+const ESTADO = {
+  confirmada: { card: 'bg-verde-100 text-verde-900', icono: 'text-verde-600' },
+  completada: { card: 'bg-blue-100 text-blue-900', icono: 'text-blue-600' }
 }
 
-function getSemana (base) {
-  const lunes = new Date(base)
-  const dow = lunes.getDay()
-  const diff = dow === 0 ? -6 : 1 - dow
-  lunes.setDate(lunes.getDate() + diff)
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(lunes)
-    d.setDate(lunes.getDate() + i)
-    return d
+const INPUT = 'w-full px-3 py-2.5 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
+
+// "24 – 30 nov 2026"
+function etiquetaSemana (semana) {
+  const a = semana[0]
+  const b = semana[6]
+  const mesA = MESES_CORTO[a.getMonth()]
+  const mesB = MESES_CORTO[b.getMonth()]
+  if (a.getFullYear() !== b.getFullYear()) return `${a.getDate()} ${mesA} ${a.getFullYear()} – ${b.getDate()} ${mesB} ${b.getFullYear()}`
+  if (a.getMonth() !== b.getMonth()) return `${a.getDate()} ${mesA} – ${b.getDate()} ${mesB} ${b.getFullYear()}`
+  return `${a.getDate()} – ${b.getDate()} ${mesB} ${b.getFullYear()}`
+}
+
+// Horas de atención (enteras) de un día según los horarios del complejo
+function horasDeAtencion (horarios, fechaStr) {
+  const h = horarios.find(x => x.diaSemana === parseFecha(fechaStr).getDay() && x.activo)
+  if (!h) return []
+  const horas = []
+  for (let i = horaNum(h.horaInicio); i < horaNum(h.horaFin); i++) horas.push(i)
+  return horas
+}
+
+// ── Modal: agregar reserva manual (usa POST /reservas, ya filtrado por tenant) ──
+function ModalReserva ({ inicial, canchas, horarios, diaSel, onClose, onCreada }) {
+  const [form, setForm] = useState({
+    canchaId: inicial.canchaId ?? canchas[0]?.id ?? '',
+    fecha: diaSel,
+    hora: inicial.hora ?? null,
+    nombre: '',
+    telefono: ''
   })
-}
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState(null)
 
-const ESTADO_COLORS = {
-  confirmada: 'bg-verde-100 text-verde-800 border-verde-200',
-  completada: 'bg-blue-100 text-blue-800 border-blue-200',
-  cancelada:  'bg-red-100 text-red-500 border-red-200'
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const delDia = horasDeAtencion(horarios, form.fecha)
+  const opciones = delDia.length > 0 ? delDia : Array.from({ length: 15 }, (_, i) => i + 8)
+  const hora = opciones.includes(form.hora) ? form.hora : opciones[0]
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setEnviando(true)
+    setError(null)
+    try {
+      await api.post('/reservas', {
+        nombre: form.nombre.trim(),
+        telefono: form.telefono.trim(),
+        fecha: form.fecha,
+        horaInicio: horaStr(hora),
+        horaFin: horaStr(hora + 1),
+        canchaId: Number(form.canchaId)
+      })
+      onCreada(form.fecha)
+    } catch (err) {
+      setError(err.response?.data?.error || 'No se pudo crear la reserva')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <div className='fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4'>
+      <div className='absolute inset-0 bg-black/50' onClick={onClose} />
+      <form
+        onSubmit={submit}
+        role='dialog'
+        aria-modal='true'
+        aria-label='Agregar reserva'
+        className='relative bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto'
+      >
+        <div className='flex items-center justify-between'>
+          <h2 className='text-lg font-extrabold text-gray-900'>Agregar reserva</h2>
+          <button type='button' onClick={onClose} aria-label='Cerrar' className='p-1 text-gray-400 hover:text-gray-700'>
+            <X className='w-5 h-5' />
+          </button>
+        </div>
+
+        <div className='grid grid-cols-2 gap-3'>
+          <div className='col-span-2 sm:col-span-1'>
+            <label htmlFor='m-cancha' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Cancha</label>
+            <select id='m-cancha' value={form.canchaId} onChange={e => setForm(f => ({ ...f, canchaId: e.target.value }))} className={INPUT}>
+              {canchas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+          </div>
+          <div className='col-span-2 sm:col-span-1'>
+            <label htmlFor='m-fecha' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Fecha</label>
+            <input id='m-fecha' type='date' required value={form.fecha} onChange={e => e.target.value && setForm(f => ({ ...f, fecha: e.target.value }))} className={INPUT} />
+          </div>
+          <div className='col-span-2'>
+            <label htmlFor='m-hora' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Horario (1 hora)</label>
+            <select id='m-hora' value={hora} onChange={e => setForm(f => ({ ...f, hora: Number(e.target.value) }))} className={INPUT}>
+              {opciones.map(h => <option key={h} value={h}>{horaStr(h)} – {horaStr(h + 1)}</option>)}
+            </select>
+          </div>
+          <div className='col-span-2'>
+            <label htmlFor='m-nombre' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Nombre del cliente</label>
+            <input id='m-nombre' type='text' required value={form.nombre} onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))} placeholder='Nombre o equipo' className={INPUT} />
+          </div>
+          <div className='col-span-2'>
+            <label htmlFor='m-tel' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Teléfono</label>
+            <input id='m-tel' type='tel' required value={form.telefono} onChange={e => setForm(f => ({ ...f, telefono: e.target.value }))} placeholder='+56 9 1234 5678' className={INPUT} />
+          </div>
+        </div>
+
+        {error && (
+          <div role='alert' className='bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-3 py-2'>{error}</div>
+        )}
+
+        <div className='flex flex-wrap gap-3 justify-end'>
+          <button type='button' onClick={onClose} className='px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 rounded-xl whitespace-nowrap'>
+            Cancelar
+          </button>
+          <button
+            type='submit'
+            disabled={enviando || !form.canchaId || !form.nombre.trim() || !form.telefono.trim()}
+            className='px-5 py-2.5 text-sm font-bold text-white bg-verde-700 hover:bg-verde-800 disabled:bg-gray-200 disabled:text-gray-400 rounded-xl whitespace-nowrap'
+          >
+            {enviando ? 'Guardando…' : 'Guardar reserva'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
 }
 
 export default function Dashboard () {
   const navigate = useNavigate()
+  const hoy = fechaLocal()
+
   const [usuario, setUsuario] = useState(null)
   const [canchas, setCanchas] = useState([])
+  const [horarios, setHorarios] = useState([])
+  const [diaSel, setDiaSel] = useState(hoy)
   const [reservas, setReservas] = useState([])
-  const [semana, setSemana] = useState(getSemana(new Date()))
   const [loading, setLoading] = useState(true)
+  const [recarga, setRecarga] = useState(0)
+  const [modal, setModal] = useState(null) // null | { canchaId?, hora? }
 
   useEffect(() => {
     api.get('/auth/me').then(r => setUsuario(r.data)).catch(() => {})
-    api.get('/canchas').then(r => setCanchas(r.data)).catch(() => {})
+    api.get('/canchas').then(r => setCanchas(r.data.filter(c => c.activa !== false))).catch(() => {})
+    api.get('/horarios').then(r => setHorarios(r.data)).catch(() => {})
   }, [])
 
+  // Reservas del día seleccionado
   useEffect(() => {
+    let cancelado = false
     setLoading(true)
-    // Cargar reservas para cada día de la semana
-    const promesas = semana.map(d =>
-      api.get('/reservas', { params: { fecha: formatFecha(d) } })
-        .then(r => r.data).catch(() => [])
-    )
-    Promise.all(promesas).then(resultados => {
-      setReservas(resultados.flat())
-      setLoading(false)
-    })
-  }, [semana])
-
-  const prevSemana = () => {
-    const nueva = new Date(semana[0])
-    nueva.setDate(nueva.getDate() - 7)
-    setSemana(getSemana(nueva))
-  }
-  const nextSemana = () => {
-    const nueva = new Date(semana[0])
-    nueva.setDate(nueva.getDate() + 7)
-    setSemana(getSemana(nueva))
-  }
-  const irHoy = () => setSemana(getSemana(new Date()))
-
-  const getReservasSlot = (canchaId, fecha, hora) => {
-    const fStr = formatFecha(fecha)
-    return reservas.filter(r =>
-      r.canchaId === canchaId &&
-      r.fecha.startsWith(fStr) &&
-      r.horaInicio === hora &&
-      r.estado !== 'cancelada'
-    )
-  }
+    api.get('/reservas', { params: { fecha: diaSel } })
+      .then(r => { if (!cancelado) setReservas(r.data) })
+      .catch(() => { if (!cancelado) setReservas([]) })
+      .finally(() => { if (!cancelado) setLoading(false) })
+    return () => { cancelado = true }
+  }, [diaSel, recarga])
 
   const handleLogout = () => {
     clearToken()
     navigate('/admin/login')
   }
 
-  const hoyStr = formatFecha(new Date())
+  const onCreada = (fecha) => {
+    setModal(null)
+    if (fecha === diaSel) setRecarga(n => n + 1)
+    else setDiaSel(fecha)
+  }
+
+  const semana = semanaDe(diaSel)
+  const reservasDia = reservas.filter(r => r.fecha.startsWith(diaSel) && r.estado !== 'cancelada')
+
+  // Filas: horas de atención del día + cualquier hora que ya tenga una reserva
+  const horasSet = new Set(horasDeAtencion(horarios, diaSel))
+  reservasDia.forEach(r => horasSet.add(horaNum(r.horaInicio)))
+  const horas = [...horasSet].sort((a, b) => a - b)
+
+  const reservasCelda = (canchaId, h) =>
+    reservasDia.filter(r => r.canchaId === canchaId && horaNum(r.horaInicio) === h)
 
   return (
-    <div className='min-h-screen flex flex-col' style={{ background: '#F0F4F0' }}>
+    <AdminLayout usuario={usuario} onLogout={handleLogout}>
 
-      {/* Topbar */}
-      <header className='bg-verde-900 shadow'>
-        <div className='max-w-7xl mx-auto px-4 py-3 flex flex-wrap gap-3 items-center justify-between'>
-          <div className='flex items-center gap-3'>
-            <CalendarDays className='w-5 h-5 text-verde-400' />
-            <span className='text-white font-bold text-base'>AgendaCancha</span>
-            {usuario && (
-              <span className='text-verde-300 text-sm hidden sm:inline'>— {usuario.nombre}</span>
-            )}
-          </div>
-          <button
-            onClick={handleLogout}
-            className='flex items-center gap-1.5 text-verde-300 hover:text-white text-sm transition-colors'
-          >
-            <LogOut className='w-4 h-4' />
-            <span className='whitespace-nowrap'>Cerrar sesión</span>
-          </button>
+      {/* Encabezado */}
+      <div className='flex flex-wrap gap-3 items-center justify-between mb-5'>
+        <div>
+          <h1 className='text-2xl font-extrabold text-gray-900'>Calendario de reservas</h1>
+          <p className='text-sm text-gray-500'>Gestión semanal de canchas</p>
         </div>
-      </header>
-
-      {/* Navegación semana */}
-      <div className='bg-white border-b border-gray-200 shadow-sm'>
-        <div className='max-w-7xl mx-auto px-4 py-3 flex flex-wrap gap-3 items-center justify-between'>
-          <div className='flex items-center gap-2'>
-            <button onClick={prevSemana} className='p-1.5 hover:bg-gray-100 rounded-lg transition-colors'>
-              <ChevronLeft className='w-5 h-5 text-gray-500' />
-            </button>
-            <span className='font-semibold text-gray-800 text-sm min-w-[200px] text-center'>
-              {MESES[semana[0].getMonth()]} {semana[0].getFullYear()}
-              {semana[0].getMonth() !== semana[6].getMonth() &&
-                ` – ${MESES[semana[6].getMonth()]}`}
-            </span>
-            <button onClick={nextSemana} className='p-1.5 hover:bg-gray-100 rounded-lg transition-colors'>
-              <ChevronRight className='w-5 h-5 text-gray-500' />
-            </button>
-          </div>
-          <button
-            onClick={irHoy}
-            className='px-3 py-1.5 text-sm font-semibold text-verde-700 bg-verde-50 hover:bg-verde-100 rounded-lg transition-colors whitespace-nowrap'
-          >
-            Hoy
-          </button>
-        </div>
+        <button
+          onClick={() => setModal({})}
+          disabled={canchas.length === 0}
+          className='inline-flex items-center gap-2 px-4 py-2.5 bg-verde-700 hover:bg-verde-800 disabled:bg-gray-200 disabled:text-gray-400 text-white text-sm font-bold rounded-xl transition-colors whitespace-nowrap'
+        >
+          <Plus className='w-4 h-4' />
+          Agregar reserva
+        </button>
       </div>
 
-      {/* Tabla semanal */}
-      <main className='flex-1 max-w-7xl mx-auto w-full px-4 py-5'>
-        <div className='bg-white rounded-2xl shadow-sm overflow-x-auto'>
-          <table className='min-w-[700px] w-full'>
+      {/* Navegación de semana */}
+      <div className='flex flex-wrap gap-3 items-center justify-between mb-3'>
+        <div className='flex items-center gap-1'>
+          <button onClick={() => setDiaSel(sumarDias(diaSel, -7))} aria-label='Semana anterior' className='p-2 bg-white hover:bg-gray-50 border border-gray-200 rounded-lg'>
+            <ChevronLeft className='w-4 h-4 text-gray-600' />
+          </button>
+          <div className='flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-semibold text-gray-800 whitespace-nowrap'>
+            <CalendarDays className='w-4 h-4 text-gray-500' />
+            {etiquetaSemana(semana)}
+          </div>
+          <button onClick={() => setDiaSel(sumarDias(diaSel, 7))} aria-label='Semana siguiente' className='p-2 bg-white hover:bg-gray-50 border border-gray-200 rounded-lg'>
+            <ChevronRight className='w-4 h-4 text-gray-600' />
+          </button>
+        </div>
+        <button
+          onClick={() => setDiaSel(hoy)}
+          className='px-3 py-2 text-sm font-semibold text-verde-700 bg-verde-50 hover:bg-verde-100 rounded-lg transition-colors whitespace-nowrap'
+        >
+          Hoy
+        </button>
+      </div>
+
+      {/* Días de la semana */}
+      <div className='flex gap-2 overflow-x-auto pb-1 mb-4'>
+        {semana.map(d => {
+          const s = fechaLocal(d)
+          const sel = s === diaSel
+          return (
+            <button
+              key={s}
+              onClick={() => setDiaSel(s)}
+              aria-pressed={sel}
+              className={`flex-1 min-w-[56px] px-3 py-2 rounded-xl text-center transition-colors ${
+                sel ? 'bg-verde-600 text-white shadow-sm' : 'bg-white text-gray-600 hover:bg-verde-50'
+              } ${s === hoy && !sel ? 'ring-2 ring-verde-400' : ''}`}
+            >
+              <div className='text-[11px] font-semibold uppercase tracking-wide'>{DIAS_CORTO[d.getDay()]}</div>
+              <div className='text-lg font-bold leading-tight'>{d.getDate()}</div>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Grilla hora × cancha */}
+      <div className={`bg-white rounded-2xl shadow-sm overflow-x-auto transition-opacity ${loading ? 'opacity-60' : ''}`}>
+        {canchas.length === 0 ? (
+          <p className='text-center py-10 text-gray-400 text-sm'>No hay canchas configuradas aún</p>
+        ) : horas.length === 0 ? (
+          <p className='text-center py-10 text-gray-400 text-sm'>Sin horario de atención este día</p>
+        ) : (
+          <table className='w-full' style={{ minWidth: 88 + canchas.length * 180 }}>
             <thead>
               <tr className='border-b border-gray-100'>
-                <th className='w-24 py-3 px-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide'>
-                  Cancha
+                <th className='sticky left-0 z-[1] bg-white w-[88px] py-3 px-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide'>
+                  Hora
                 </th>
-                {semana.map(d => {
-                  const dStr = formatFecha(d)
-                  const esHoy = dStr === hoyStr
-                  return (
-                    <th key={dStr} className={`py-3 px-2 text-center min-w-[90px] ${esHoy ? 'bg-verde-50' : ''}`}>
-                      <div className={`text-xs font-semibold uppercase tracking-wide ${esHoy ? 'text-verde-600' : 'text-gray-400'}`}>
-                        {DIAS_CORTO[d.getDay()]}
-                      </div>
-                      <div className={`text-lg font-bold leading-tight ${esHoy ? 'text-verde-700' : 'text-gray-700'}`}>
-                        {d.getDate()}
-                      </div>
-                    </th>
-                  )
-                })}
+                {canchas.map(c => (
+                  <th key={c.id} className='py-3 px-2 text-left min-w-[180px]'>
+                    <div className='flex items-center gap-2 text-sm font-bold text-gray-800 whitespace-nowrap'>
+                      <LogoMark className='w-5 h-4 text-verde-600' />
+                      {c.nombre}
+                    </div>
+                    <div className='text-xs font-normal text-gray-400 capitalize pl-7'>{c.deporte}</div>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {canchas.map((cancha, ci) => (
-                <tr key={cancha.id} className={ci % 2 === 0 ? '' : 'bg-gray-50'}>
-                  <td className='py-3 px-4 border-r border-gray-100'>
-                    <span className='text-sm font-semibold text-gray-700 whitespace-nowrap'>{cancha.nombre}</span>
-                    <div className='text-xs text-gray-400'>{cancha.deporte}</div>
+              {horas.map(h => (
+                <tr key={h} className='border-b border-gray-100 last:border-0'>
+                  <td className='sticky left-0 z-[1] bg-white py-3 px-4 text-sm font-bold text-gray-700 whitespace-nowrap border-r border-gray-100'>
+                    {horaStr(h)}
                   </td>
-                  {semana.map(d => {
-                    const dStr = formatFecha(d)
-                    const esHoy = dStr === hoyStr
-                    // Buscar todas las reservas de esta cancha en este día
-                    const rsDia = reservas.filter(r =>
-                      r.canchaId === cancha.id &&
-                      r.fecha.startsWith(dStr) &&
-                      r.estado !== 'cancelada'
-                    )
+                  {canchas.map(c => {
+                    const rs = reservasCelda(c.id, h)
                     return (
-                      <td key={dStr} className={`py-2 px-2 align-top ${esHoy ? 'bg-verde-50' : ''}`}>
-                        <div className='space-y-1 min-h-[40px]'>
-                          {rsDia.length === 0 ? (
-                            <div className='text-xs text-gray-300 text-center pt-2'>—</div>
-                          ) : (
-                            rsDia.map(r => (
-                              <div
-                                key={r.id}
-                                className={`text-xs px-2 py-1 rounded-lg border font-medium ${ESTADO_COLORS[r.estado] || ''}`}
-                              >
-                                <div className='font-semibold truncate'>{r.horaInicio} {r.nombre}</div>
-                                <div className='text-gray-400 truncate'>{r.telefono}</div>
-                              </div>
-                            ))
-                          )}
-                        </div>
+                      <td key={c.id} className='p-1.5 align-top'>
+                        {rs.length === 0 ? (
+                          <button
+                            onClick={() => setModal({ canchaId: c.id, hora: h })}
+                            aria-label={`Agregar reserva en ${c.nombre} a las ${horaStr(h)}`}
+                            className='group w-full h-[68px] rounded-lg flex items-center justify-center text-verde-600 hover:bg-verde-50 focus-visible:bg-verde-50 transition-colors'
+                          >
+                            <Plus className='w-4 h-4 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100' />
+                          </button>
+                        ) : (
+                          <div className='space-y-1'>
+                            {rs.map(r => {
+                              const est = ESTADO[r.estado] || ESTADO.confirmada
+                              return (
+                                <div key={r.id} title={`${r.nombre} · ${r.telefono}`} className={`rounded-lg px-3 py-2 flex items-start justify-between gap-2 ${est.card}`}>
+                                  <div className='min-w-0'>
+                                    <div className='text-sm font-semibold truncate'>{r.nombre}</div>
+                                    <div className='text-xs opacity-80 whitespace-nowrap'>{r.horaInicio} – {r.horaFin}</div>
+                                    <div className='text-[11px] opacity-60 truncate'>{r.telefono}</div>
+                                  </div>
+                                  <CheckCircle2 className={`w-5 h-5 shrink-0 ${est.icono}`} />
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
                       </td>
                     )
                   })}
                 </tr>
               ))}
-              {canchas.length === 0 && (
-                <tr>
-                  <td colSpan={8} className='text-center py-10 text-gray-400 text-sm'>
-                    No hay canchas configuradas aún
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
-        </div>
+        )}
+      </div>
 
-        {/* Resumen del día */}
-        <div className='mt-5'>
-          <h3 className='text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3'>Reservas de hoy</h3>
-          {loading ? (
-            <div className='flex justify-center py-6'>
-              <div className='w-6 h-6 border-2 border-verde-600 border-t-transparent rounded-full animate-spin' />
-            </div>
-          ) : (
-            <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-              {reservas
-                .filter(r => r.fecha.startsWith(hoyStr) && r.estado !== 'cancelada')
-                .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio))
-                .map(r => {
-                  const cancha = canchas.find(c => c.id === r.canchaId)
-                  return (
-                    <div key={r.id} className='bg-white rounded-xl shadow-sm p-4 flex gap-3 items-start'>
-                      <div className='bg-verde-100 text-verde-700 font-bold text-sm rounded-lg px-2 py-1 whitespace-nowrap'>
-                        {r.horaInicio}
-                      </div>
-                      <div className='min-w-0'>
-                        <div className='font-semibold text-gray-800 text-sm truncate'>{r.nombre}</div>
-                        <div className='text-xs text-gray-400'>{cancha?.nombre} · {r.telefono}</div>
-                        {r.notas && <div className='text-xs text-gray-400 mt-0.5 truncate'>{r.notas}</div>}
-                      </div>
-                    </div>
-                  )
-                })}
-              {reservas.filter(r => r.fecha.startsWith(hoyStr) && r.estado !== 'cancelada').length === 0 && (
-                <div className='col-span-3 text-center py-6 text-gray-400 text-sm'>
-                  Sin reservas para hoy
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </main>
-    </div>
+      {/* Leyenda */}
+      <div className='flex flex-wrap gap-x-5 gap-y-2 mt-4 text-sm text-gray-600'>
+        <span className='inline-flex items-center gap-1.5'>
+          <CheckCircle2 className='w-4 h-4 text-verde-600' /> Confirmada
+        </span>
+        <span className='inline-flex items-center gap-1.5'>
+          <CheckCircle2 className='w-4 h-4 text-blue-600' /> Completada
+        </span>
+      </div>
+
+      {modal && (
+        <ModalReserva
+          inicial={modal}
+          canchas={canchas}
+          horarios={horarios}
+          diaSel={diaSel}
+          onClose={() => setModal(null)}
+          onCreada={onCreada}
+        />
+      )}
+    </AdminLayout>
   )
 }

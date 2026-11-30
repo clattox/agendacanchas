@@ -1,449 +1,386 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
-import { MapPin, Clock, CheckCircle, ChevronLeft, ChevronRight, Phone, User, FileText } from 'lucide-react'
+import {
+  CalendarDays, CalendarCheck, Clock, CheckCircle2, MapPin,
+  User, Phone, ChevronDown, CircleDot
+} from 'lucide-react'
+import Logo from '../../components/Logo'
+import { fechaLocal, fechaLarga } from '../../lib/fechas'
 
 const API = import.meta.env.VITE_API_URL || '/api/ac'
 
-const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
-const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
+const INPUT = 'w-full pl-10 pr-3 py-3 text-sm bg-white border border-gray-200 rounded-xl text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
 
-function formatFecha (date) {
-  return date.toISOString().split('T')[0]
+// Fondo: degradé verde con líneas de cancha (CSS/SVG, sin imágenes externas)
+function FondoCancha () {
+  return (
+    <div className='absolute inset-0 overflow-hidden' aria-hidden='true'>
+      <div className='absolute inset-0 bg-gradient-to-br from-verde-950 via-verde-900 to-verde-800' />
+      <svg
+        viewBox='0 0 1200 700'
+        preserveAspectRatio='xMidYMid slice'
+        className='absolute inset-0 w-full h-full opacity-[0.12]'
+        fill='none'
+        stroke='white'
+        strokeWidth='3'
+      >
+        <rect x='40' y='40' width='1120' height='620' rx='6' />
+        <line x1='600' y1='40' x2='600' y2='660' />
+        <circle cx='600' cy='350' r='110' />
+        <circle cx='600' cy='350' r='5' fill='white' />
+        <rect x='40' y='200' width='170' height='300' />
+        <rect x='990' y='200' width='170' height='300' />
+      </svg>
+      <div className='absolute inset-0 bg-gradient-to-t from-verde-950/60 to-transparent' />
+    </div>
+  )
 }
 
-function buildCalendar (year, month) {
-  const firstDay = new Date(year, month, 1).getDay()
-  const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const cells = []
-  for (let i = 0; i < firstDay; i++) cells.push(null)
-  for (let d = 1; d <= daysInMonth; d++) cells.push(d)
-  return cells
+function Pantalla ({ children }) {
+  return (
+    <div className='relative min-h-screen flex items-center justify-center p-4 text-white'>
+      <FondoCancha />
+      <div className='relative z-10 text-center'>{children}</div>
+    </div>
+  )
 }
 
 export default function Reservar () {
   const { slug } = useParams()
+  const hoy = fechaLocal()
+
   const [tenant, setTenant] = useState(null)
   const [canchas, setCanchas] = useState([])
   const [canchaId, setCanchaId] = useState(null)
+  const [cargando, setCargando] = useState(true)
+  const [errorTenant, setErrorTenant] = useState(null)
 
-  const hoy = new Date()
-  const [calYear, setCalYear] = useState(hoy.getFullYear())
-  const [calMonth, setCalMonth] = useState(hoy.getMonth())
-  const [fechaSeleccionada, setFechaSeleccionada] = useState(null)
-
+  const [fecha, setFecha] = useState(hoy)
   const [slots, setSlots] = useState([])
   const [slotSel, setSlotSel] = useState(null)
   const [loadingSlots, setLoadingSlots] = useState(false)
+  const [recarga, setRecarga] = useState(0)
 
-  const [form, setForm] = useState({ nombre: '', telefono: '', notas: '' })
+  const [form, setForm] = useState({ nombre: '', telefono: '' })
   const [enviando, setEnviando] = useState(false)
   const [confirmacion, setConfirmacion] = useState(null)
   const [error, setError] = useState(null)
 
-  // Cargar tenant y canchas
+  // Complejo + canchas
   useEffect(() => {
-    axios.get(`${API}/public/${slug}`)
-      .then(r => setTenant(r.data))
-      .catch(() => setError('Complejo no encontrado'))
-
-    axios.get(`${API}/public/${slug}/canchas`)
-      .then(r => {
-        setCanchas(r.data)
-        if (r.data.length > 0) setCanchaId(r.data[0].id)
+    let cancelado = false
+    setCargando(true)
+    setErrorTenant(null)
+    Promise.all([
+      axios.get(`${API}/public/${slug}`),
+      axios.get(`${API}/public/${slug}/canchas`)
+    ])
+      .then(([t, c]) => {
+        if (cancelado) return
+        setTenant(t.data)
+        setCanchas(c.data)
+        setCanchaId(c.data[0]?.id ?? null)
       })
-      .catch(() => {})
+      .catch(() => { if (!cancelado) setErrorTenant('Complejo no encontrado') })
+      .finally(() => { if (!cancelado) setCargando(false) })
+    return () => { cancelado = true }
   }, [slug])
 
-  // Cargar slots al cambiar fecha o cancha
+  // Horarios al cambiar fecha o cancha (la API responde { slots: [...] })
   useEffect(() => {
-    if (!fechaSeleccionada || !canchaId) { setSlots([]); return }
+    if (!fecha || !canchaId) { setSlots([]); return }
+    let cancelado = false
     setLoadingSlots(true)
     setSlotSel(null)
-    axios.get(`${API}/public/${slug}/disponibilidad`, {
-      params: { fecha: fechaSeleccionada, canchaId }
-    })
-      .then(r => setSlots(r.data))
-      .catch(() => setSlots([]))
-      .finally(() => setLoadingSlots(false))
-  }, [fechaSeleccionada, canchaId, slug])
+    axios.get(`${API}/public/${slug}/disponibilidad`, { params: { fecha, canchaId } })
+      .then(r => { if (!cancelado) setSlots(r.data.slots || []) })
+      .catch(() => { if (!cancelado) setSlots([]) })
+      .finally(() => { if (!cancelado) setLoadingSlots(false) })
+    return () => { cancelado = true }
+  }, [slug, fecha, canchaId, recarga])
 
-  const prevMes = () => {
-    if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1) }
-    else setCalMonth(m => m - 1)
-  }
-  const nextMes = () => {
-    if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1) }
-    else setCalMonth(m => m + 1)
-  }
-
-  const selDia = (d) => {
-    if (!d) return
-    const fecha = new Date(calYear, calMonth, d)
-    if (fecha < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) return
-    setFechaSeleccionada(formatFecha(fecha))
-    setSlotSel(null)
-  }
+  const canchaSel = canchas.find(c => c.id === canchaId)
+  const puedeEnviar = canchaId && fecha && slotSel && form.nombre.trim() && form.telefono.trim() && !enviando
 
   const handleReservar = async (e) => {
     e.preventDefault()
-    if (!canchaId || !fechaSeleccionada || !slotSel) return
-    if (!form.nombre.trim() || !form.telefono.trim()) return
-
+    if (!puedeEnviar) return
     setEnviando(true)
     setError(null)
     try {
       const res = await axios.post(`${API}/public/${slug}/reservar`, {
         nombre: form.nombre.trim(),
         telefono: form.telefono.trim(),
-        notas: form.notas.trim() || undefined,
-        fecha: fechaSeleccionada,
+        fecha,
         horaInicio: slotSel.horaInicio,
+        horaFin: slotSel.horaFin,
         canchaId
       })
-      setConfirmacion(res.data)
+      setConfirmacion(res.data.reserva)
     } catch (err) {
-      setError(err.response?.data?.error || 'Error al reservar')
+      setError(err.response?.data?.error || 'No pudimos crear la reserva. Intenta nuevamente.')
+      // Si el horario se ocupó mientras tanto, refrescar disponibilidad
+      if (err.response?.status === 409) setRecarga(n => n + 1)
     } finally {
       setEnviando(false)
     }
   }
 
-  // ── Pantalla de confirmación ───────────────────────────────────────────────
-  if (confirmacion) {
-    const cancha = canchas.find(c => c.id === confirmacion.canchaId)
-    const [y, m, d] = confirmacion.fecha.split('T')[0].split('-')
-    const fechaStr = `${d}/${m}/${y}`
+  const otraReserva = () => {
+    setConfirmacion(null)
+    setForm({ nombre: '', telefono: '' })
+    setError(null)
+    setRecarga(n => n + 1)
+  }
+
+  // ── Estados de carga / error ──────────────────────────────────────────────
+  if (cargando) {
     return (
-      <div className='min-h-screen bg-verde-50 flex items-center justify-center p-4'>
-        <div className='bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center'>
-          <div className='flex justify-center mb-4'>
-            <CheckCircle className='w-16 h-16 text-verde-600' />
-          </div>
-          <h2 className='text-2xl font-bold text-verde-900 mb-2'>¡Reserva confirmada!</h2>
-          <p className='text-gray-500 mb-6'>Te esperamos en {tenant?.nombre}</p>
-          <div className='bg-verde-50 rounded-xl p-5 text-left space-y-3 mb-6'>
-            <div className='flex justify-between'>
-              <span className='text-gray-500 text-sm'>Cancha</span>
-              <span className='font-semibold text-verde-800'>{cancha?.nombre}</span>
-            </div>
-            <div className='flex justify-between'>
-              <span className='text-gray-500 text-sm'>Fecha</span>
-              <span className='font-semibold'>{fechaStr}</span>
-            </div>
-            <div className='flex justify-between'>
-              <span className='text-gray-500 text-sm'>Horario</span>
-              <span className='font-semibold'>{confirmacion.horaInicio} – {confirmacion.horaFin}</span>
-            </div>
-            <div className='flex justify-between'>
-              <span className='text-gray-500 text-sm'>Nombre</span>
-              <span className='font-semibold'>{confirmacion.nombre}</span>
-            </div>
-            <div className='flex justify-between'>
-              <span className='text-gray-500 text-sm'>Teléfono</span>
-              <span className='font-semibold'>{confirmacion.telefono}</span>
-            </div>
-          </div>
-          <button
-            onClick={() => { setConfirmacion(null); setSlotSel(null); setForm({ nombre: '', telefono: '', notas: '' }) }}
-            className='w-full py-3 bg-verde-600 hover:bg-verde-700 text-white font-semibold rounded-xl transition-colors'
-          >
-            Hacer otra reserva
-          </button>
-        </div>
-      </div>
+      <Pantalla>
+        <Logo className='mb-6' />
+        <div className='w-8 h-8 border-2 border-verde-400 border-t-transparent rounded-full animate-spin mx-auto' />
+        <p className='text-verde-200 text-sm mt-4'>Cargando…</p>
+      </Pantalla>
     )
   }
 
-  if (error && !tenant) {
+  if (errorTenant || !tenant) {
     return (
-      <div className='min-h-screen bg-verde-50 flex items-center justify-center p-4'>
-        <div className='text-center'>
-          <MapPin className='w-12 h-12 text-gray-300 mx-auto mb-3' />
-          <p className='text-gray-500'>{error}</p>
-        </div>
-      </div>
+      <Pantalla>
+        <Logo className='mb-6' />
+        <MapPin className='w-12 h-12 text-verde-300 mx-auto mb-3' />
+        <p className='text-verde-100'>{errorTenant || 'Complejo no encontrado'}</p>
+      </Pantalla>
     )
   }
 
-  const cells = buildCalendar(calYear, calMonth)
-  const hoyStr = formatFecha(hoy)
-
-  // ── Layout principal ────────────────────────────────────────────────────────
+  // ── Página principal ──────────────────────────────────────────────────────
   return (
-    <div className='min-h-screen flex flex-col' style={{ background: '#F0F4F0' }}>
+    <div className='relative min-h-screen flex flex-col text-white'>
+      <FondoCancha />
 
-      {/* Header */}
-      <header className='bg-verde-600 shadow-sm'>
-        <div className='max-w-5xl mx-auto px-4 py-4 flex items-center gap-3'>
-          <div className='bg-white rounded-lg p-1.5'>
-            <svg viewBox='0 0 24 24' className='w-6 h-6 fill-verde-600'>
-              <circle cx='12' cy='12' r='10' stroke='none'/>
-              <path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z' fill='white'/>
-            </svg>
-          </div>
-          <div>
-            <h1 className='text-white font-bold text-lg leading-tight'>
-              {tenant?.nombre || 'AgendaCancha'}
-            </h1>
-            <p className='text-verde-100 text-xs'>Reserva tu cancha en segundos</p>
-          </div>
+      <header className='relative z-10'>
+        <div className='max-w-6xl mx-auto w-full px-4 md:px-7 py-4 flex flex-wrap gap-3 items-center justify-between'>
+          <Logo />
+          <nav>
+            <a href='#reservar' className='text-sm font-semibold text-white border-b-2 border-verde-400 pb-1 whitespace-nowrap'>
+              Reservar
+            </a>
+          </nav>
         </div>
       </header>
 
-      {/* Contenido */}
-      <main className='flex-1 max-w-5xl mx-auto w-full px-4 py-6'>
+      <main className='relative z-10 flex-1 max-w-6xl mx-auto w-full px-4 md:px-7 py-6 md:py-12 grid lg:grid-cols-2 gap-8 lg:gap-14 items-center'>
 
-        {/* Desktop: 2 columnas | Mobile: 1 columna */}
-        <div className='flex flex-col lg:flex-row gap-6'>
+        {/* Hero */}
+        <section className='text-center lg:text-left'>
+          <span className='inline-flex items-center gap-1.5 bg-white/10 ring-1 ring-white/20 text-verde-100 text-xs font-semibold px-3 py-1 rounded-full mb-5'>
+            <MapPin className='w-3.5 h-3.5' />
+            {tenant.nombre}
+          </span>
+          <h1 className='text-4xl sm:text-5xl font-extrabold leading-tight tracking-tight'>
+            Reserva tu cancha<br />fácil y rápido
+          </h1>
+          <svg viewBox='0 0 200 12' className='w-44 mt-2 mx-auto lg:mx-0' fill='none' aria-hidden='true'>
+            <path d='M2 8 C 40 2, 120 2, 198 7' stroke='#4ade80' strokeWidth='4' strokeLinecap='round' />
+          </svg>
 
-          {/* ── Columna izquierda: Cancha + Calendario + Slots ── */}
-          <div className='flex-1 space-y-5'>
-
-            {/* Selector de cancha */}
-            {canchas.length > 1 && (
-              <div className='bg-white rounded-2xl shadow-sm p-4'>
-                <p className='text-sm font-semibold text-gray-500 mb-3 uppercase tracking-wide'>Cancha</p>
-                <div className='flex flex-wrap gap-2'>
-                  {canchas.map(c => (
-                    <button
-                      key={c.id}
-                      onClick={() => { setCanchaId(c.id); setSlotSel(null) }}
-                      className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap ${
-                        canchaId === c.id
-                          ? 'bg-verde-600 text-white shadow-sm'
-                          : 'bg-verde-50 text-verde-700 hover:bg-verde-100'
-                      }`}
-                    >
-                      {c.nombre}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Calendario */}
-            <div className='bg-white rounded-2xl shadow-sm p-4'>
-              {/* Encabezado mes */}
-              <div className='flex items-center justify-between mb-4'>
-                <button onClick={prevMes} className='p-1.5 hover:bg-gray-100 rounded-lg transition-colors'>
-                  <ChevronLeft className='w-5 h-5 text-gray-500' />
-                </button>
-                <span className='font-semibold text-gray-800 capitalize'>
-                  {MESES[calMonth]} {calYear}
+          <ul className='hidden lg:block mt-8 space-y-4'>
+            {[
+              [CalendarDays, 'Elige fecha y cancha'],
+              [Clock, 'Selecciona tu horario'],
+              [CheckCircle2, 'Confirma tu reserva']
+            ].map(([Icon, texto]) => (
+              <li key={texto} className='flex items-center gap-3 text-verde-50 font-medium'>
+                <span className='w-9 h-9 rounded-full ring-1 ring-white/30 flex items-center justify-center'>
+                  <Icon className='w-4 h-4' />
                 </span>
-                <button onClick={nextMes} className='p-1.5 hover:bg-gray-100 rounded-lg transition-colors'>
-                  <ChevronRight className='w-5 h-5 text-gray-500' />
+                {texto}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Tarjeta */}
+        <section id='reservar' className='w-full max-w-md mx-auto lg:max-w-none lg:ml-auto lg:w-[28rem]'>
+          <div className='bg-white text-gray-800 rounded-2xl shadow-2xl p-5 sm:p-6'>
+
+            {confirmacion ? (
+              <div className='text-center'>
+                <CheckCircle2 className='w-14 h-14 text-verde-600 mx-auto mb-3' />
+                <h2 className='text-2xl font-extrabold text-verde-900'>¡Reserva confirmada!</h2>
+                <p className='text-gray-500 text-sm mt-1 mb-5'>Te esperamos en {tenant.nombre}</p>
+                <dl className='bg-verde-50 rounded-xl p-4 text-left text-sm space-y-2.5 mb-5'>
+                  {[
+                    ['Cancha', confirmacion.cancha?.nombre || canchaSel?.nombre],
+                    ['Fecha', fechaLarga(confirmacion.fecha.split('T')[0])],
+                    ['Horario', `${confirmacion.horaInicio} – ${confirmacion.horaFin}`],
+                    ['Nombre', confirmacion.nombre],
+                    ['Teléfono', confirmacion.telefono]
+                  ].map(([k, v]) => (
+                    <div key={k} className='flex justify-between gap-4'>
+                      <dt className='text-gray-500'>{k}</dt>
+                      <dd className='font-semibold text-gray-800 text-right'>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <button
+                  onClick={otraReserva}
+                  className='w-full py-3 bg-verde-700 hover:bg-verde-800 text-white font-bold rounded-xl transition-colors whitespace-nowrap'
+                >
+                  Hacer otra reserva
                 </button>
               </div>
+            ) : canchas.length === 0 ? (
+              <p className='text-center text-gray-500 text-sm py-8'>
+                Este complejo aún no tiene canchas disponibles para reservar.
+              </p>
+            ) : (
+              <form onSubmit={handleReservar} className='space-y-4'>
+                <h2 className='text-xl font-extrabold text-gray-900'>Reserva tu cancha</h2>
 
-              {/* Días de semana */}
-              <div className='grid grid-cols-7 mb-1'>
-                {DIAS.map(d => (
-                  <div key={d} className='text-center text-xs font-semibold text-gray-400 py-1'>{d}</div>
-                ))}
-              </div>
+                <div className='grid sm:grid-cols-2 gap-3'>
+                  <div>
+                    <label htmlFor='fecha' className='text-sm font-semibold text-gray-700 mb-1.5 block'>Fecha</label>
+                    <div className='relative'>
+                      <CalendarDays className='absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none' />
+                      <input
+                        id='fecha'
+                        type='date'
+                        value={fecha}
+                        min={hoy}
+                        onChange={e => { if (e.target.value && e.target.value >= hoy) setFecha(e.target.value) }}
+                        className={INPUT}
+                      />
+                    </div>
+                  </div>
 
-              {/* Celdas */}
-              <div className='grid grid-cols-7 gap-1'>
-                {cells.map((d, i) => {
-                  if (!d) return <div key={i} />
-                  const fStr = formatFecha(new Date(calYear, calMonth, d))
-                  const esPasado = fStr < hoyStr
-                  const esHoy = fStr === hoyStr
-                  const esSel = fStr === fechaSeleccionada
-                  return (
-                    <button
-                      key={i}
-                      disabled={esPasado}
-                      onClick={() => selDia(d)}
-                      className={`
-                        aspect-square rounded-xl text-sm font-medium transition-all
-                        ${esPasado ? 'text-gray-300 cursor-not-allowed' : ''}
-                        ${!esPasado && !esSel ? 'hover:bg-verde-50 text-gray-700' : ''}
-                        ${esHoy && !esSel ? 'ring-2 ring-verde-400 text-verde-700' : ''}
-                        ${esSel ? 'bg-verde-600 text-white shadow-md' : ''}
-                      `}
-                    >
-                      {d}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* Slots horarios */}
-            {fechaSeleccionada && (
-              <div className='bg-white rounded-2xl shadow-sm p-4'>
-                <div className='flex items-center gap-2 mb-4'>
-                  <Clock className='w-4 h-4 text-verde-600' />
-                  <p className='text-sm font-semibold text-gray-700'>
-                    Horarios disponibles
-                  </p>
+                  <div>
+                    <label htmlFor='cancha' className='text-sm font-semibold text-gray-700 mb-1.5 block'>Cancha</label>
+                    <div className='relative'>
+                      <CircleDot className='absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none' />
+                      <select
+                        id='cancha'
+                        value={canchaId ?? ''}
+                        onChange={e => setCanchaId(Number(e.target.value))}
+                        className={`${INPUT} appearance-none pr-9`}
+                      >
+                        {canchas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                      </select>
+                      <ChevronDown className='absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none' />
+                    </div>
+                  </div>
                 </div>
 
-                {loadingSlots ? (
-                  <div className='flex justify-center py-6'>
-                    <div className='w-6 h-6 border-2 border-verde-600 border-t-transparent rounded-full animate-spin' />
+                <div>
+                  <p className='text-sm font-semibold text-gray-700 mb-1.5'>
+                    Elige tu horario <span className='font-normal text-gray-500'>(bloques de 1 hora)</span>
+                  </p>
+                  {loadingSlots ? (
+                    <div className='flex justify-center py-6'>
+                      <div className='w-6 h-6 border-2 border-verde-600 border-t-transparent rounded-full animate-spin' />
+                    </div>
+                  ) : slots.length === 0 ? (
+                    <p className='text-center text-gray-500 text-sm bg-gray-50 rounded-xl py-5'>
+                      Sin horarios disponibles para este día
+                    </p>
+                  ) : (
+                    <div className='grid grid-cols-3 sm:grid-cols-4 gap-2'>
+                      {slots.map(s => {
+                        const sel = slotSel?.horaInicio === s.horaInicio
+                        return (
+                          <button
+                            type='button'
+                            key={s.horaInicio}
+                            disabled={!s.disponible}
+                            aria-pressed={sel}
+                            onClick={() => setSlotSel(s)}
+                            className={`py-2.5 rounded-lg text-sm font-semibold border transition-colors whitespace-nowrap ${
+                              !s.disponible
+                                ? 'bg-gray-100 border-gray-100 text-gray-400 line-through cursor-not-allowed'
+                                : sel
+                                  ? 'bg-verde-600 border-verde-600 text-white shadow'
+                                  : 'bg-white border-gray-200 text-gray-700 hover:border-verde-500 hover:text-verde-700'
+                            }`}
+                          >
+                            {s.horaInicio}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <p className='text-sm font-semibold text-gray-700 mb-1.5'>Tus datos</p>
+                  <div className='space-y-2.5'>
+                    <div className='relative'>
+                      <User className='absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none' />
+                      <input
+                        type='text'
+                        aria-label='Nombre completo'
+                        placeholder='Nombre completo'
+                        autoComplete='name'
+                        value={form.nombre}
+                        onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))}
+                        required
+                        className={INPUT}
+                      />
+                    </div>
+                    <div className='relative'>
+                      <Phone className='absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none' />
+                      <input
+                        type='tel'
+                        aria-label='Teléfono'
+                        placeholder='+56 9 1234 5678'
+                        autoComplete='tel'
+                        value={form.telefono}
+                        onChange={e => setForm(f => ({ ...f, telefono: e.target.value }))}
+                        required
+                        className={INPUT}
+                      />
+                    </div>
                   </div>
-                ) : slots.length === 0 ? (
-                  <p className='text-center text-gray-400 py-4 text-sm'>Sin horarios disponibles para este día</p>
-                ) : (
-                  <div className='grid grid-cols-3 sm:grid-cols-4 gap-2'>
-                    {slots.map(s => (
-                      <button
-                        key={s.horaInicio}
-                        disabled={!s.disponible}
-                        onClick={() => setSlotSel(s)}
-                        className={`
-                          py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap
-                          ${!s.disponible
-                            ? 'bg-gray-100 text-gray-300 cursor-not-allowed line-through'
-                            : slotSel?.horaInicio === s.horaInicio
-                              ? 'bg-verde-600 text-white shadow-md scale-105'
-                              : 'bg-verde-50 text-verde-700 hover:bg-verde-100 hover:scale-105'
-                          }
-                        `}
-                      >
-                        {s.horaInicio}
-                      </button>
-                    ))}
-                  </div>
+                </div>
+
+                {slotSel && (
+                  <p className='text-sm text-verde-800 bg-verde-50 rounded-lg px-3 py-2'>
+                    {canchaSel?.nombre} · {fechaLarga(fecha)} · {slotSel.horaInicio} – {slotSel.horaFin}
+                  </p>
                 )}
 
-                {/* Leyenda */}
-                <div className='flex gap-4 mt-4 pt-3 border-t border-gray-100'>
-                  <div className='flex items-center gap-1.5'>
-                    <div className='w-3 h-3 rounded bg-verde-100' />
-                    <span className='text-xs text-gray-400'>Disponible</span>
-                  </div>
-                  <div className='flex items-center gap-1.5'>
-                    <div className='w-3 h-3 rounded bg-gray-100' />
-                    <span className='text-xs text-gray-400'>Reservado</span>
-                  </div>
-                  <div className='flex items-center gap-1.5'>
-                    <div className='w-3 h-3 rounded bg-verde-600' />
-                    <span className='text-xs text-gray-400'>Seleccionado</span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* ── Columna derecha: Resumen + Formulario ── */}
-          <div className='lg:w-80'>
-            <div className='bg-white rounded-2xl shadow-sm p-5 sticky top-6'>
-              <h2 className='font-bold text-gray-800 text-base mb-4'>Tu reserva</h2>
-
-              {/* Resumen selección */}
-              <div className='space-y-2 mb-5'>
-                {/* Cancha */}
-                <div className='flex justify-between items-center py-2 border-b border-gray-100'>
-                  <span className='text-sm text-gray-500'>Cancha</span>
-                  <span className='text-sm font-semibold text-gray-800'>
-                    {canchas.find(c => c.id === canchaId)?.nombre || '—'}
-                  </span>
-                </div>
-                {/* Fecha */}
-                <div className='flex justify-between items-center py-2 border-b border-gray-100'>
-                  <span className='text-sm text-gray-500'>Fecha</span>
-                  <span className='text-sm font-semibold text-gray-800'>
-                    {fechaSeleccionada
-                      ? (() => { const [y,m,d] = fechaSeleccionada.split('-'); return `${d}/${m}/${y}` })()
-                      : <span className='text-gray-300'>Elige una fecha</span>}
-                  </span>
-                </div>
-                {/* Hora */}
-                <div className='flex justify-between items-center py-2 border-b border-gray-100'>
-                  <span className='text-sm text-gray-500'>Horario</span>
-                  <span className='text-sm font-semibold text-gray-800'>
-                    {slotSel
-                      ? `${slotSel.horaInicio} – ${slotSel.horaFin}`
-                      : <span className='text-gray-300'>Elige un horario</span>}
-                  </span>
-                </div>
-              </div>
-
-              {/* Formulario */}
-              <form onSubmit={handleReservar} className='space-y-3'>
-                <div>
-                  <label className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>
-                    Nombre
-                  </label>
-                  <div className='relative'>
-                    <User className='absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400' />
-                    <input
-                      type='text'
-                      placeholder='Tu nombre completo'
-                      value={form.nombre}
-                      onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))}
-                      required
-                      className='w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>
-                    Teléfono
-                  </label>
-                  <div className='relative'>
-                    <Phone className='absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400' />
-                    <input
-                      type='tel'
-                      placeholder='+56 9 1234 5678'
-                      value={form.telefono}
-                      onChange={e => setForm(f => ({ ...f, telefono: e.target.value }))}
-                      required
-                      className='w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>
-                    Notas <span className='font-normal normal-case'>(opcional)</span>
-                  </label>
-                  <div className='relative'>
-                    <FileText className='absolute left-3 top-3 w-4 h-4 text-gray-400' />
-                    <textarea
-                      placeholder='Cantidad de jugadores, deporte, etc.'
-                      value={form.notas}
-                      onChange={e => setForm(f => ({ ...f, notas: e.target.value }))}
-                      rows={2}
-                      className='w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent resize-none'
-                    />
-                  </div>
-                </div>
-
                 {error && (
-                  <div className='bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-3 py-2'>
+                  <div role='alert' className='bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-3 py-2'>
                     {error}
                   </div>
                 )}
 
                 <button
                   type='submit'
-                  disabled={!canchaId || !fechaSeleccionada || !slotSel || !form.nombre || !form.telefono || enviando}
-                  className='w-full py-3 bg-verde-600 hover:bg-verde-700 disabled:bg-gray-200 disabled:text-gray-400 text-white font-bold rounded-xl transition-all text-sm mt-1'
+                  disabled={!puedeEnviar}
+                  className='w-full flex items-center justify-center gap-2 py-3.5 bg-verde-700 hover:bg-verde-800 disabled:bg-gray-200 disabled:text-gray-400 text-white font-bold rounded-xl transition-colors whitespace-nowrap'
                 >
                   {enviando ? (
-                    <span className='flex items-center justify-center gap-2'>
+                    <>
                       <span className='w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin' />
-                      Reservando...
-                    </span>
-                  ) : 'Confirmar reserva'}
+                      Reservando…
+                    </>
+                  ) : (
+                    <>
+                      <CalendarCheck className='w-5 h-5' />
+                      Confirmar reserva
+                    </>
+                  )}
                 </button>
               </form>
-            </div>
+            )}
           </div>
-
-        </div>
+        </section>
       </main>
 
-      {/* Footer */}
-      <footer className='text-center py-4 text-xs text-gray-400'>
-        AgendaCancha · {tenant?.nombre}
+      <footer className='relative z-10 text-center text-xs text-verde-200/80 py-4 px-4'>
+        AgendaCancha · {tenant.nombre}
       </footer>
     </div>
   )
