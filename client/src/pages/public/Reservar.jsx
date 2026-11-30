@@ -9,16 +9,17 @@ import Logo from '../../components/Logo'
 import { fechaLocal, fechaLarga, duracionTexto } from '../../lib/fechas'
 import { ordenarCanchas } from '../../lib/ui'
 import { waLink } from '../../lib/contacto'
+import FondoImagen from '../../components/FondoImagen'
 
 const API = import.meta.env.VITE_API_URL || '/api/ac'
 
 const INPUT = 'w-full pl-10 pr-3 py-3 text-sm bg-white border border-gray-200 rounded-xl text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-verde-500 focus:border-transparent'
 
 // Fondo: degradé verde con líneas de cancha (CSS/SVG, sin imágenes externas)
-function FondoCancha () {
+function FondoCancha ({ complejo }) {
   return (
     <div className='absolute inset-0 overflow-hidden bg-verde-950' aria-hidden='true'>
-      <div className='fondo-portal-img absolute inset-0' />
+      <FondoImagen complejo={complejo} className='absolute inset-0' />
       {/* Velo verde oscuro: mantiene el texto blanco legible sobre la foto */}
       <div className='absolute inset-0 bg-gradient-to-br from-verde-950/75 via-verde-900/55 to-verde-900/35' />
       <div className='absolute inset-0 bg-gradient-to-t from-verde-950/60 to-transparent' />
@@ -151,7 +152,7 @@ export default function Reservar () {
   // ── Página principal ──────────────────────────────────────────────────────
   return (
     <div className='relative min-h-screen flex flex-col text-white'>
-      <FondoCancha />
+      <FondoCancha complejo={tenant} />
 
       <header className='relative z-10'>
         <div className='max-w-6xl mx-auto w-full px-4 md:px-7 py-4 flex flex-wrap gap-3 items-center justify-between'>
@@ -179,6 +180,12 @@ export default function Reservar () {
             <MapPin className='w-3.5 h-3.5' />
             {tenant.nombre}
           </span>
+          {tenant.direccion && (
+            <p className='text-sm text-verde-100/90 mt-2 mb-1 inline-flex lg:flex items-start gap-1.5 justify-center lg:justify-start'>
+              <MapPin className='w-4 h-4 mt-0.5 shrink-0' aria-hidden='true' />
+              <span>{tenant.direccion}</span>
+            </p>
+          )}
           <h1 className='text-4xl sm:text-5xl font-extrabold leading-tight tracking-tight'>
             Reserva tu cancha<br />fácil y rápido
           </h1>

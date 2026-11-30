@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
 import { setToken } from '../../lib/auth'
+import FondoImagen from '../../components/FondoImagen'
 
 export default function Login () {
   const [form, setForm] = useState({ email: '', password: '' })
@@ -25,8 +26,11 @@ export default function Login () {
   }
 
   return (
-    <div className='min-h-screen flex items-center justify-center p-4' style={{ background: '#F0F4F0' }}>
-      <div className='w-full max-w-sm'>
+    <div className='relative min-h-screen flex items-center justify-center p-4 bg-verde-950'>
+      <FondoImagen className='absolute inset-0' />
+      {/* Velo verde oscuro: la foto queda de ambiente y el formulario destaca */}
+      <div className='absolute inset-0 bg-gradient-to-br from-verde-950/90 via-verde-900/75 to-verde-900/60' />
+      <div className='relative z-10 w-full max-w-sm'>
         {/* Logo */}
         <div className='text-center mb-8'>
           <div className='inline-flex items-center justify-center w-14 h-14 bg-verde-600 rounded-2xl mb-4 shadow-lg'>
@@ -35,12 +39,12 @@ export default function Login () {
               <path d='M12 4C7.58 4 4 7.58 4 12s3.58 8 8 8 8-3.58 8-8-3.58-8-8-8zm0 2c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6 2.69-6 6-6zm-1 3v5l4 2.5-.75-1.3L14 14v-5h-3z' fill='white'/>
             </svg>
           </div>
-          <h1 className='text-2xl font-bold text-verde-900'>AgendaCancha</h1>
-          <p className='text-gray-500 text-sm mt-1'>Panel de administración</p>
+          <h1 className='text-2xl font-bold text-white'>AgendaCancha</h1>
+          <p className='text-verde-100 text-sm mt-1'>Panel de administración</p>
         </div>
 
         {/* Card */}
-        <div className='bg-white rounded-2xl shadow-sm p-6'>
+        <div className='bg-white rounded-2xl shadow-2xl p-6'>
           <form onSubmit={handleSubmit} className='space-y-4'>
             <div>
               <label className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block'>
@@ -86,7 +90,7 @@ export default function Login () {
           </form>
         </div>
 
-        <p className='text-center text-xs text-gray-400 mt-6'>AgendaCancha © {new Date().getFullYear()}</p>
+        <p className='text-center text-xs text-verde-200/80 mt-6'>AgendaCancha © {new Date().getFullYear()}</p>
       </div>
     </div>
   )

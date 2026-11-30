@@ -3,6 +3,7 @@ import { Upload, Trash2, ExternalLink } from 'lucide-react'
 import api from '../../lib/api'
 import { INPUT } from '../../lib/ui'
 import { waLink, formatoTel } from '../../lib/contacto'
+import PortadaComplejo from '../../components/PortadaComplejo'
 
 const TIPOS = ['image/png', 'image/jpeg', 'image/webp']
 const MAX_ARCHIVO = 5 * 1024 * 1024
@@ -43,6 +44,7 @@ export default function Complejo () {
   const [nombre, setNombre] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
   const [logo, setLogo] = useState(null)
+  const [direccion, setDireccion] = useState('')
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState(null)
   const [procesando, setProcesando] = useState(false)
@@ -54,6 +56,7 @@ export default function Complejo () {
   const aplicar = (c) => {
     setOrig(c)
     setNombre(c.nombre)
+    setDireccion(c.direccion || '')
     setWhatsapp(c.whatsapp ? formatoTel(c.whatsapp) : '')
     setLogo(c.logo || null)
   }
@@ -85,6 +88,7 @@ export default function Complejo () {
 
   const sucio = orig && (
     nombre.trim() !== orig.nombre ||
+    direccion.trim() !== (orig.direccion || '') ||
     (logo || null) !== (orig.logo || null) ||
     whatsapp.replace(/\D/g, '') !== (orig.whatsapp || '')
   )
@@ -96,7 +100,7 @@ export default function Complejo () {
     setError(null)
     setOk(false)
     try {
-      const r = await api.put('/complejo', { nombre: nombre.trim(), whatsapp: whatsapp.trim() || null, logo })
+      const r = await api.put('/complejo', { nombre: nombre.trim(), direccion: direccion.trim() || null, whatsapp: whatsapp.trim() || null, logo })
       aplicar(r.data)
       setOk(true)
       window.dispatchEvent(new Event('complejo-actualizado')) // refresca el menú lateral
@@ -114,14 +118,16 @@ export default function Complejo () {
     <>
       <div className='mb-5'>
         <h1 className='text-2xl font-extrabold text-gray-900'>Mi complejo</h1>
-        <p className='text-sm text-gray-500'>Nombre, logo y WhatsApp que ven tus clientes en el portal de reservas.</p>
+        <p className='text-sm text-gray-500'>Portada, nombre, logo, ubicación y WhatsApp que ven tus clientes en el portal de reservas.</p>
       </div>
 
       {cargando && <p className='text-sm text-gray-400'>Cargando…</p>}
       {errorCarga && <p role='alert' className='text-sm text-red-600'>{errorCarga}</p>}
 
       {orig && (
-        <form onSubmit={guardar} className='bg-white rounded-2xl shadow-sm p-5 space-y-6 max-w-2xl'>
+        <div className='max-w-3xl space-y-5'>
+        <PortadaComplejo complejo={orig} nombre={nombre} logo={logo} direccion={direccion} />
+        <form onSubmit={guardar} className='bg-white rounded-2xl shadow-sm p-5 space-y-6'>
           {/* Logo */}
           <div>
             <p className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2'>Logo</p>
@@ -162,6 +168,13 @@ export default function Complejo () {
             <input id='cx-nombre' value={nombre} maxLength={80} onChange={e => { setNombre(e.target.value); setOk(false) }} className={INPUT} />
           </div>
 
+          {/* Ubicación */}
+          <div>
+            <label htmlFor='cx-dir' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Ubicación</label>
+            <input id='cx-dir' value={direccion} maxLength={120} onChange={e => { setDireccion(e.target.value); setOk(false) }} placeholder='Ej: Av. Pedro de Valdivia 123, Cañete' className={INPUT} />
+            <p className='text-xs text-gray-500 mt-1'>Se muestra en tu portada y en el portal de reservas. Opcional.</p>
+          </div>
+
           {/* WhatsApp */}
           <div>
             <label htmlFor='cx-wa' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>WhatsApp de contacto</label>
@@ -193,6 +206,7 @@ export default function Complejo () {
             {guardando ? 'Guardando…' : 'Guardar cambios'}
           </button>
         </form>
+        </div>
       )}
     </>
   )
