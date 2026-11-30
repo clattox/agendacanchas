@@ -1,5 +1,5 @@
 import { Fragment, useState, useEffect, useMemo } from 'react'
-import { Search, CheckCircle2, XCircle, Wallet } from 'lucide-react'
+import { Search, CheckCircle2, XCircle, Wallet, Trash2 } from 'lucide-react'
 import api from '../../lib/api'
 import { INPUT } from '../../lib/ui'
 import { METODOS, ESTADOS_PAGO, estadoPago, metodoTexto, aMonto, clp } from '../../lib/pagos'
@@ -91,6 +91,7 @@ export default function Reservas () {
   const [errorAccion, setErrorAccion] = useState(null)
   const [confirmando, setConfirmando] = useState(null) // id de la reserva a cancelar
   const [trabajando, setTrabajando] = useState(null)
+  const [eliminando, setEliminando] = useState(null) // id de la reserva a eliminar definitivamente
   const [editandoPago, setEditandoPago] = useState(null) // id de la reserva cuyo pago se edita
 
   // Retrasa la búsqueda por texto para no consultar en cada tecla
@@ -133,6 +134,21 @@ export default function Reservas () {
       setConfirmando(null)
     } catch (err) {
       setErrorAccion(err.response?.data?.error || 'No se pudo actualizar la reserva')
+    } finally {
+      setTrabajando(null)
+    }
+  }
+
+  const eliminar = async (r) => {
+    setTrabajando(r.id)
+    setErrorAccion(null)
+    try {
+      await api.delete(`/reservas/${r.id}`)
+      setReservas(rs => rs.filter(x => x.id !== r.id))
+      setEliminando(null)
+      if (editandoPago === r.id) setEditandoPago(null)
+    } catch (err) {
+      setErrorAccion(err.response?.data?.error || 'No se pudo eliminar la reserva')
     } finally {
       setTrabajando(null)
     }
@@ -227,26 +243,39 @@ export default function Reservas () {
                       </button>
                     </td>
                     <td className='py-3 px-4'>
-                      {r.estado === 'confirmada' && (
-                        <div className='flex flex-wrap gap-2 justify-end'>
-                          {confirmando === r.id ? (
-                            <>
-                              <span className='text-sm text-gray-600 self-center whitespace-nowrap'>¿Cancelar?</span>
-                              <button onClick={() => cambiarEstado(r, 'cancelada')} disabled={trabajando === r.id} className='px-3 py-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg whitespace-nowrap'>Sí, cancelar</button>
-                              <button onClick={() => setConfirmando(null)} className='px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg whitespace-nowrap'>No</button>
-                            </>
-                          ) : (
-                            <>
-                              <button onClick={() => cambiarEstado(r, 'completada')} disabled={trabajando === r.id} className='inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-verde-800 bg-verde-50 hover:bg-verde-100 rounded-lg whitespace-nowrap'>
-                                <CheckCircle2 className='w-3.5 h-3.5' /> Completar
-                              </button>
-                              <button onClick={() => setConfirmando(r.id)} className='inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg whitespace-nowrap'>
-                                <XCircle className='w-3.5 h-3.5' /> Cancelar
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      )}
+                      <div className='flex flex-wrap gap-2 justify-end'>
+                        {eliminando === r.id ? (
+                          <>
+                            <span className='text-sm text-gray-600 self-center'>
+                              ¿Eliminar para siempre?{r.montoPagado > 0 ? ` Se perderá el pago de ${clp(r.montoPagado)}.` : ''}
+                            </span>
+                            <button onClick={() => eliminar(r)} disabled={trabajando === r.id} className='px-3 py-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg whitespace-nowrap'>Sí, eliminar</button>
+                            <button onClick={() => setEliminando(null)} className='px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg whitespace-nowrap'>No</button>
+                          </>
+                        ) : confirmando === r.id ? (
+                          <>
+                            <span className='text-sm text-gray-600 self-center whitespace-nowrap'>¿Cancelar?</span>
+                            <button onClick={() => cambiarEstado(r, 'cancelada')} disabled={trabajando === r.id} className='px-3 py-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg whitespace-nowrap'>Sí, cancelar</button>
+                            <button onClick={() => setConfirmando(null)} className='px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg whitespace-nowrap'>No</button>
+                          </>
+                        ) : (
+                          <>
+                            {r.estado === 'confirmada' && (
+                              <>
+                                <button onClick={() => cambiarEstado(r, 'completada')} disabled={trabajando === r.id} className='inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-verde-800 bg-verde-50 hover:bg-verde-100 rounded-lg whitespace-nowrap'>
+                                  <CheckCircle2 className='w-3.5 h-3.5' /> Completar
+                                </button>
+                                <button onClick={() => setConfirmando(r.id)} className='inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg whitespace-nowrap'>
+                                  <XCircle className='w-3.5 h-3.5' /> Cancelar
+                                </button>
+                              </>
+                            )}
+                            <button onClick={() => { setEliminando(r.id); setConfirmando(null) }} aria-label={`Eliminar reserva de ${r.nombre}`} className='inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-500 hover:text-red-700 hover:bg-red-50 rounded-lg whitespace-nowrap'>
+                              <Trash2 className='w-3.5 h-3.5' /> Eliminar
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                   {editandoPago === r.id && (
@@ -269,7 +298,7 @@ export default function Reservas () {
       </div>
 
       <p className='text-xs text-gray-500 mt-4'>
-        Cancelar una reserva libera el horario en el portal. Para crear una reserva nueva usa el Calendario. Los pagos se registran a mano: anota aquí lo que el cliente te pagó (efectivo o transferencia). Si cancelas una reserva que ya tenía pago, el dinero recibido queda anotado y aparece aparte en Reportes para que decidas si lo devuelves.
+        Cancelar una reserva libera el horario en el portal y conserva el historial; «Eliminar» la borra para siempre (úsalo para errores o pruebas). Para crear una reserva nueva usa el Calendario. Los pagos se registran a mano: anota aquí lo que el cliente te pagó (efectivo o transferencia). Si cancelas una reserva que ya tenía pago, el dinero recibido queda anotado y aparece aparte en Reportes para que decidas si lo devuelves.
       </p>
     </>
   )
