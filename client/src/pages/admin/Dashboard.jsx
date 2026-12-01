@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react'
 import api from '../../lib/api'
 import {
-  ChevronLeft, ChevronRight, CalendarDays, CheckCircle2, Plus, X, Ban, Clock, Hourglass
+  ChevronLeft, ChevronRight, CalendarDays, CheckCircle2, Plus, X, Ban, Clock, Hourglass,
+  Wallet, BarChart3, TriangleAlert
 } from 'lucide-react'
 import { LogoMark } from '../../components/Logo'
 import WhatsAppLink from '../../components/WhatsAppLink'
 import { INPUT, ordenarCanchas, useEsMovil } from '../../lib/ui'
-import { METODOS, aMonto, clp } from '../../lib/pagos'
+import { METODOS, aMonto, clp, estadoPago } from '../../lib/pagos'
 import {
   DIAS_CORTO, MESES_CORTO, fechaLocal, parseFecha, sumarDias, semanaDe, aMin, aHHMM, duracionTexto
 } from '../../lib/fechas'
@@ -296,6 +297,38 @@ export default function Dashboard () {
 
   const puedeCrear = canchas.some(c => (slotsPorCancha.get(c.id) || []).length > 0)
 
+  // Resumen del día (solo lectura, sobre todas las canchas aunque en móvil se vea una)
+  const kpi = (() => {
+    let total = 0; let ocupados = 0; let bloqueados = 0
+    canchas.forEach(c => {
+      (slotsPorCancha.get(c.id) || []).forEach(sl => {
+        total++
+        if (reservadoEn(c, sl.ini, sl.fin)) ocupados++
+        else if (bloqueadoEn(c, sl.ini, sl.fin)) bloqueados++
+      })
+    })
+    const disponibles = total - bloqueados
+    let cobrado = 0; let tarifas = 0; let porCobrar = 0; let sinPagar = 0
+    reservasDia.forEach(r => {
+      const e = estadoPago(r)
+      cobrado += r.montoPagado || 0
+      if (e === 'sin-costo' || e === 'sin-tarifa') return
+      tarifas += r.precio || 0
+      if (e === 'pendiente' || e === 'sena') { porCobrar += (r.precio || 0) - (r.montoPagado || 0); sinPagar++ }
+    })
+    return {
+      cobrado,
+      tarifas,
+      porCobrar,
+      sinPagar,
+      reservas: reservasDia.length,
+      libres: disponibles - ocupados,
+      ocupacion: disponibles > 0 ? Math.round((ocupados / disponibles) * 100) : null,
+      ocupados,
+      disponibles
+    }
+  })()
+
   const alCrear = (nueva) => {
     setModal(null)
     if (nueva && nueva.fecha && nueva.fecha.startsWith(diaSel)) {
@@ -375,6 +408,34 @@ export default function Dashboard () {
           )
         })}
       </div>
+
+      {/* Resumen del día seleccionado */}
+      {canchas.length > 0 && (
+        <section aria-label={`Resumen del ${diaSel === hoy ? 'día de hoy' : fechaLarga(diaSel)}`} className='mb-3'>
+          <p className='text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2'>
+            {diaSel === hoy ? 'Resumen de hoy' : `Resumen del ${fechaLarga(diaSel)}`}
+          </p>
+          <div className={`grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3 transition-opacity ${loading ? 'opacity-60' : ''}`}>
+            {[
+              [Wallet, 'bg-verde-100 text-verde-700', 'Cobrado', clp(kpi.cobrado), kpi.tarifas > 0 ? `de ${clp(kpi.tarifas)} en tarifas` : 'sin tarifas por cobrar'],
+              [BarChart3, 'bg-blue-100 text-blue-700', 'Ocupación', kpi.ocupacion == null ? '—' : `${kpi.ocupacion}%`, kpi.disponibles > 0 ? `${kpi.ocupados} de ${kpi.disponibles} bloques` : 'sin horario este día'],
+              [CalendarDays, 'bg-verde-100 text-verde-700', 'Reservas', String(kpi.reservas), `${plural(Math.max(kpi.libres, 0), 'bloque libre', 'bloques libres')}`],
+              [TriangleAlert, 'bg-amber-100 text-amber-700', 'Por cobrar', clp(kpi.porCobrar), `${plural(kpi.sinPagar, 'reserva', 'reservas')} con saldo`]
+            ].map(([Icono, tono, titulo, valor, detalle]) => (
+              <div key={titulo} className='bg-white rounded-xl border border-gray-100 shadow-sm px-3.5 py-3 min-w-0'>
+                <div className='flex items-center justify-between gap-2'>
+                  <span className='text-[11px] font-bold uppercase tracking-wide text-gray-500 truncate'>{titulo}</span>
+                  <span className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center ${tono}`}>
+                    <Icono className='w-4 h-4' aria-hidden='true' />
+                  </span>
+                </div>
+                <p className='text-xl md:text-2xl font-extrabold text-gray-900 leading-tight mt-1 whitespace-nowrap'>{valor}</p>
+                <p className='text-xs text-gray-500 mt-0.5 truncate'>{detalle}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Móvil: elegir cancha para ver una sola columna ancha */}
       {esMovil && canchas.length > 1 && (
