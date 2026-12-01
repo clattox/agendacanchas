@@ -9,16 +9,13 @@ let scriptPromise = null
 function cargarScript () {
   if (scriptPromise) return scriptPromise
   scriptPromise = new Promise((resolve, reject) => {
-    const listo = () => {
-      const t = window.turnstile
-      if (typeof t.ready === 'function') t.ready(() => resolve(t))
-      else resolve(t)
-    }
-    if (window.turnstile) return listo()
+    // No se usa turnstile.ready(): Cloudflare lo rechaza en scripts async/defer (lanza
+    // TurnstileError y el widget no se dibuja). Con render=explicit basta esperar el evento
+    // load del script y llamar a render directamente.
+    if (window.turnstile) return resolve(window.turnstile)
     const script = document.createElement('script')
     script.src = SCRIPT_URL
-    script.async = true
-    script.onload = listo
+    script.onload = () => resolve(window.turnstile)
     script.onerror = () => {
       scriptPromise = null // permite reintentar si fue un corte momentáneo
       reject(new Error('No se pudo cargar Turnstile'))
