@@ -5,6 +5,7 @@ import { INPUT } from '../../lib/ui'
 import { waLink, formatoTel } from '../../lib/contacto'
 import PortadaComplejo from '../../components/PortadaComplejo'
 import { MARCA } from '../../lib/marca'
+import CambiarPassword from '../../components/CambiarPassword'
 
 const TIPOS = ['image/png', 'image/jpeg', 'image/webp']
 const MAX_ARCHIVO = 5 * 1024 * 1024
@@ -285,6 +286,7 @@ export default function Complejo () {
             {guardando ? 'Guardando…' : 'Guardar cambios'}
           </button>
         </form>
+        <CambiarPassword />
         </div>
       )}
     </>
