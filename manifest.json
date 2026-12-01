@@ -1,0 +1,14 @@
+{
+  "name": "Cancha Lista",
+  "short_name": "Cancha Lista",
+  "description": "Reservas de canchas deportivas",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F0F4F0",
+  "theme_color": "#16a34a",
+  "icons": [
+    { "src": "/agendacancha-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/agendacancha-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
