@@ -47,6 +47,7 @@ export default function Complejo () {
   const [logo, setLogo] = useState(null)
   const [direccion, setDireccion] = useState('')
   const [datosPago, setDatosPago] = useState('')
+  const [emailAvisos, setEmailAvisos] = useState('')
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState(null)
   const [procesando, setProcesando] = useState(false)
@@ -61,6 +62,7 @@ export default function Complejo () {
     setNombre(c.nombre)
     setDireccion(c.direccion || '')
     setDatosPago(c.datosPago || '')
+    setEmailAvisos(c.emailAvisos || '')
     setWhatsapp(c.whatsapp ? formatoTel(c.whatsapp) : '')
     setLogo(c.logo || null)
   }
@@ -94,6 +96,7 @@ export default function Complejo () {
     nombre.trim() !== orig.nombre ||
     direccion.trim() !== (orig.direccion || '') ||
     datosPago.trim() !== (orig.datosPago || '') ||
+    emailAvisos.trim().toLowerCase() !== (orig.emailAvisos || '') ||
     (logo || null) !== (orig.logo || null) ||
     whatsapp.replace(/\D/g, '') !== (orig.whatsapp || '')
   )
@@ -105,7 +108,7 @@ export default function Complejo () {
     setError(null)
     setOk(false)
     try {
-      const r = await api.put('/complejo', { nombre: nombre.trim(), direccion: direccion.trim() || null, datosPago: datosPago.trim() || null, whatsapp: whatsapp.trim() || null, logo })
+      const r = await api.put('/complejo', { nombre: nombre.trim(), direccion: direccion.trim() || null, datosPago: datosPago.trim() || null, emailAvisos: emailAvisos.trim() || null, whatsapp: whatsapp.trim() || null, logo })
       aplicar(r.data)
       setOk(true)
       window.dispatchEvent(new Event('complejo-actualizado')) // refresca el menú lateral
@@ -216,6 +219,25 @@ export default function Complejo () {
               )}
             </div>
             <p className='text-xs text-gray-500 mt-1'>Tus clientes verán un botón para escribirte desde el portal. Déjalo vacío para no mostrarlo.</p>
+          </div>
+
+          {/* Correo para avisos */}
+          <div>
+            <label htmlFor='cx-avisos' className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block'>Correo para avisos de reservas</label>
+            <input
+              id='cx-avisos'
+              type='email'
+              inputMode='email'
+              autoComplete='off'
+              value={emailAvisos}
+              maxLength={120}
+              onChange={e => { setEmailAvisos(e.target.value); setOk(false) }}
+              placeholder='avisos@tucomplejo.cl'
+              className={INPUT}
+            />
+            <p className='text-xs text-gray-500 mt-1'>
+              Aquí te llega un aviso cada vez que un cliente reserva desde el portal. Si lo dejas vacío, se envía a los correos con que entran al panel. Opcional.
+            </p>
           </div>
 
           {/* Datos de pago */}
