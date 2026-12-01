@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
 import { setToken } from '../../lib/auth'
 import FondoImagen from '../../components/FondoImagen'
+import { MARCA } from '../../lib/marca'
 
 export default function Login () {
   const [form, setForm] = useState({ email: '', password: '' })
@@ -39,7 +40,7 @@ export default function Login () {
               <path d='M12 4C7.58 4 4 7.58 4 12s3.58 8 8 8 8-3.58 8-8-3.58-8-8-8zm0 2c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6 2.69-6 6-6zm-1 3v5l4 2.5-.75-1.3L14 14v-5h-3z' fill='white'/>
             </svg>
           </div>
-          <h1 className='text-2xl font-bold text-white'>AgendaCancha</h1>
+          <h1 className='text-2xl font-bold text-white'>{MARCA.nombre}</h1>
           <p className='text-verde-100 text-sm mt-1'>Panel de administración</p>
         </div>
 
@@ -90,7 +91,7 @@ export default function Login () {
           </form>
         </div>
 
-        <p className='text-center text-xs text-verde-200/80 mt-6'>AgendaCancha © {new Date().getFullYear()}</p>
+        <p className='text-center text-xs text-verde-200/80 mt-6'>{MARCA.nombre} © {new Date().getFullYear()}</p>
       </div>
     </div>
   )

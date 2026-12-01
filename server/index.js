@@ -26,4 +26,4 @@ app.use('/api/public', publicRoutes)
 app.get('/api/health', (req, res) => res.json({ ok: true }))
 
 const PORT = process.env.PORT || 3001
-app.listen(PORT, () => console.log(`AgendaCancha API corriendo en puerto ${PORT}`))
+app.listen(PORT, () => console.log(`Cancha Lista API corriendo en puerto ${PORT}`))

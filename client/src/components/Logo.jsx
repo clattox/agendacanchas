@@ -1,5 +1,7 @@
-// Marca AgendaCancha: icono de cancha (vista cenital) + wordmark.
+// Marca (nombre en lib/marca.js): icono de cancha (vista cenital) + wordmark.
 // tone='light' → para fondos oscuros | tone='dark' → para fondos claros
+
+import { MARCA } from '../lib/marca'
 
 export function LogoMark ({ className = 'w-8 h-6' }) {
   return (
@@ -27,7 +29,7 @@ export default function Logo ({ tone = 'light', className = '' }) {
     <span className={`inline-flex items-center gap-2 ${className}`}>
       <LogoMark className={`w-8 h-6 ${light ? 'text-verde-400' : 'text-verde-600'}`} />
       <span className={`font-extrabold text-xl tracking-tight ${light ? 'text-white' : 'text-verde-900'}`}>
-        Agenda<span className={light ? 'text-verde-400' : 'text-verde-600'}>Cancha</span>
+        {MARCA.partes[0]}<span className={light ? 'text-verde-400' : 'text-verde-600'}>{MARCA.partes[1]}</span>
       </span>
     </span>
   )

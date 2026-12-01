@@ -11,6 +11,7 @@ import { clp } from '../../lib/pagos'
 import { ordenarCanchas } from '../../lib/ui'
 import { waLink } from '../../lib/contacto'
 import FondoImagen from '../../components/FondoImagen'
+import { MARCA } from '../../lib/marca'
 
 const API = import.meta.env.VITE_API_URL || '/api/ac'
 
@@ -442,7 +443,7 @@ export default function Reservar () {
       </main>
 
       <footer className='relative z-10 text-center text-xs text-verde-200/80 py-4 px-4'>
-        AgendaCancha · {tenant.nombre} ·{' '}
+        {MARCA.nombre} · {tenant.nombre} ·{' '}
         <a href='https://claunet.cl' target='_blank' rel='noreferrer' className='hover:text-white transition-colors whitespace-nowrap'>
           Desarrollado por ClauNet
         </a>

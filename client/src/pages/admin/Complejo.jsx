@@ -4,6 +4,7 @@ import api from '../../lib/api'
 import { INPUT } from '../../lib/ui'
 import { waLink, formatoTel } from '../../lib/contacto'
 import PortadaComplejo from '../../components/PortadaComplejo'
+import { MARCA } from '../../lib/marca'
 
 const TIPOS = ['image/png', 'image/jpeg', 'image/webp']
 const MAX_ARCHIVO = 5 * 1024 * 1024
@@ -139,7 +140,7 @@ export default function Complejo () {
     }
   }
 
-  const prueba = waLink(whatsapp, 'Hola, prueba de contacto desde AgendaCancha')
+  const prueba = waLink(whatsapp, `Hola, prueba de contacto desde ${MARCA.nombre}`)
   const urlPortal = orig ? `${window.location.origin}/${orig.slug}` : ''
 
   return (
@@ -230,7 +231,7 @@ export default function Complejo () {
               className={INPUT}
             />
             <p className='text-xs text-gray-500 mt-1'>
-              Se muestra al cliente cuando termina su reserva en el portal, junto con la tarifa. Los pagos los registras tú en Reservas: AgendaCancha todavía no cobra en línea.
+              Se muestra al cliente cuando termina su reserva en el portal, junto con la tarifa. Los pagos los registras tú en Reservas: {MARCA.nombre} todavía no cobra en línea.
               Escribe solo datos que quieras hacer públicos. Opcional.
             </p>
           </div>

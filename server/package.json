@@ -1,7 +1,7 @@
 {
   "name": "agendacanchas-server",
   "version": "1.0.0",
-  "description": "Backend API para AgendaCancha",
+  "description": "Backend API para Cancha Lista",
   "main": "index.js",
   "scripts": {
     "dev": "nodemon index.js",

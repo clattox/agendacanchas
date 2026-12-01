@@ -1,5 +1,6 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Reservar from './pages/public/Reservar'
+import Landing from './pages/public/Landing'
 import Login from './pages/admin/Login'
 import Dashboard from './pages/admin/Dashboard'
 import Canchas from './pages/admin/Canchas'
@@ -32,8 +33,8 @@ export default function App () {
           <Route path='/admin/complejo' element={<Complejo />} />
         </Route>
 
-        {/* Raíz → redirige a login si no hay slug */}
-        <Route path='/' element={<Navigate to='/admin/login' replace />} />
+        {/* Raíz → landing del producto */}
+        <Route path='/' element={<Landing />} />
       </Routes>
     </BrowserRouter>
   )
