@@ -1,26 +1,39 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../lib/api'
 import { setToken } from '../../lib/auth'
 import FondoImagen from '../../components/FondoImagen'
+import TurnstileWidget from '../../components/TurnstileWidget'
 import { MARCA } from '../../lib/marca'
+
+// Clave pública del widget de Cloudflare Turnstile (la validación real la hace el backend)
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY
 
 export default function Login () {
   const [form, setForm] = useState({ email: '', password: '' })
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState(null)
+  const turnstileRef = useRef(null)
   const navigate = useNavigate()
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setLoading(true)
     setError(null)
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError('Espera la verificación de seguridad e intenta de nuevo.')
+      return
+    }
+    setLoading(true)
     try {
-      const res = await api.post('/auth/login', form)
+      const res = await api.post('/auth/login', { ...form, 'cf-turnstile-response': turnstileToken })
       setToken(res.data.token)
       navigate('/admin')
     } catch (err) {
       setError(err.response?.data?.error || 'Error al iniciar sesión')
+      // El token es de un solo uso: se pide uno nuevo para el siguiente intento
+      turnstileRef.current?.reset()
+      setTurnstileToken(null)
     } finally {
       setLoading(false)
     }
@@ -75,6 +88,15 @@ export default function Login () {
               />
             </div>
 
+            {TURNSTILE_SITE_KEY && (
+              <TurnstileWidget
+                ref={turnstileRef}
+                siteKey={TURNSTILE_SITE_KEY}
+                onToken={setTurnstileToken}
+                onError={() => setError('No se pudo cargar la verificación de seguridad. Revisa tu conexión, desactiva bloqueadores de contenido y recarga la página.')}
+              />
+            )}
+
             {error && (
               <div className='bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-3 py-2'>
                 {error}
@@ -83,7 +105,7 @@ export default function Login () {
 
             <button
               type='submit'
-              disabled={loading}
+              disabled={loading || (TURNSTILE_SITE_KEY && !turnstileToken)}
               className='w-full py-3 bg-verde-600 hover:bg-verde-700 disabled:bg-verde-300 text-white font-bold rounded-xl transition-colors text-sm'
             >
               {loading ? 'Iniciando...' : 'Iniciar sesión'}
